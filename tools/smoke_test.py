@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Smoke test for the Roam prototype.
+
+Setup (once):  pip install playwright && playwright install chromium
+Run:           python3 tools/smoke_test.py
+
+It serves ../prototype on a local port, blocks all outside network (fonts, tiles, Wikipedia),
+and checks the main flows. Exits with 1 if anything fails.
+"""
+import base64, functools, http.server, os, sys, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prototype')
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
+CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'x-requested-with'}
+results = []
+
+def check(name, ok, detail=''):
+    results.append(ok); print(('PASS ' if ok else 'FAIL ') + name + (f'  ({detail})' if detail and not ok else ''))
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+def block_outside(page):
+    def tiles(route):
+        if route.request.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
+        route.fulfill(status=200, content_type='image/png', headers=CORS, body=PNG)
+    page.route('https://tile.openstreetmap.org/**', tiles)
+    for u in ['https://en.wikipedia.org/**', 'https://server.arcgisonline.com/**', 'https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**']:
+        page.route(u, lambda r: r.abort())
+
+def main():
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_address[1]}/index.html'
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(viewport={'width': 1440, 'height': 900}); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e))); block_outside(pg)
+        pg.goto(base); pg.wait_for_selector('.htabbar'); pg.wait_for_timeout(500)
+        check('home tabs', pg.eval_on_selector_all('.htabbar .tab', 'els => els.map(e => e.textContent.trim())') == ['Feed', 'Map', 'Roam+', 'About'])
+        check('feed shows 8 posts', pg.locator('.post').count() == 8)
+        pg.fill('#feedq', 'lisbon'); pg.wait_for_timeout(200)
+        check('feed search by city', pg.locator('.post').count() == 1); pg.fill('#feedq', '')
+        pg.click('.tab[data-t=map]'); pg.wait_for_function('window.__roamMap'); pg.click('.pin[data-c=paris]'); pg.wait_for_timeout(2600)
+        check('map flies to Paris and opens its panel', pg.evaluate('window.__roamMap.getZoom()') >= 11 and pg.inner_text('#mapside h2') == 'Paris')
+        pg.click('.tab[data-t=feed]'); pg.click('.feedside [data-act=open-trip]'); pg.wait_for_selector('.stops')
+        check('sample trip day 1 has 6 stops (2 are options)', pg.locator('.stops .stop').count() == 6 and pg.locator('.stop.pending').count() == 2)
+        check('three open votes in the side panel', pg.locator('.side .prop.open').count() == 3)
+        check('every stop says where it came from', pg.locator('.stops .stop .from').count() == 6)
+        pg.click('.prop.open >> nth=0 >> [data-act=vote][data-v=y]'); pg.wait_for_timeout(300)
+        check('approving a vote turns an option into a stop', pg.locator('.stop.pending').count() == 1)
+        pg.click('.tab[data-t=agent]'); pg.click('[data-act=plus-open]'); pg.click('[data-act=plus-start]'); pg.click('[data-act=plus-confirm]')
+        pg.click('.asuggest .chipbtn >> nth=0'); pg.wait_for_selector('.aopt', timeout=5000); pg.click('.aopt [data-act=agent-book] >> nth=0')
+        for who in ['m0', 'm1']:
+            pg.select_option('#agentside select', who); pg.click('.chatlog .prop.open [data-act=vote][data-v=y]'); pg.wait_for_timeout(200)
+        pg.click('[data-act=agent-votes]'); pg.click('.daychip >> nth=2'); pg.wait_for_timeout(300)
+        check('agent booking needs a group vote, then shows as booked', pg.locator('.chip.booked').count() >= 1)
+        sw = pg.evaluate('navigator.serviceWorker.ready.then(r => !!r.active)')
+        check('service worker is active', sw is True)
+        check('no JavaScript errors on desktop', not errs, '; '.join(errs[:3]))
+        m = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); mp = m.new_page(); merrs = []
+        mp.on('pageerror', lambda e: merrs.append(str(e))); block_outside(mp)
+        mp.goto(base); mp.wait_for_selector('.htabbar'); mp.wait_for_timeout(400)
+        check('phone: feed fits the screen', mp.evaluate('document.documentElement.scrollWidth') <= 390)
+        mp.click('.feedside [data-act=open-trip]'); mp.wait_for_selector('.stops')
+        check('phone: trip page fits the screen', mp.evaluate('document.documentElement.scrollWidth') <= 390)
+        check('no JavaScript errors on phone', not merrs, '; '.join(merrs[:3]))
+        b.close()
+    server.shutdown()
+    print(f'\n{sum(results)}/{len(results)} checks passed')
+    sys.exit(0 if all(results) else 1)
+
+if __name__ == '__main__':
+    main()

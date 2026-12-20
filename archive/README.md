@@ -1,0 +1,1 @@
+`roam-map-first.html` is an older version where the map was the home screen. It still uses the old blue colors and stamp logo and has none of the later work (real map tiles, feed, Roam+). Kept for reference only.
