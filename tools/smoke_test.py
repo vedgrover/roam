@@ -51,7 +51,11 @@ def main():
         pg.click('.prop.open >> nth=0 >> [data-act=vote][data-v=y]'); pg.wait_for_timeout(300)
         check('approving a vote turns an option into a stop', pg.locator('.stop.pending').count() == 1)
         pg.click('.tab[data-t=agent]'); 
-        pg.click('.asuggest .chipbtn >> nth=0'); pg.wait_for_selector('.aopt', timeout=5000); pg.click('.aopt [data-act=agent-book] >> nth=0')
+        pg.fill('#agentq', 'What is on day 2?'); pg.press('#agentq', 'Enter'); pg.wait_for_selector('.alist', timeout=5000)
+        check('agent answers the question asked (day 2 plan)', 'Louvre' in pg.inner_text('.chatlog .alist'))
+        pg.fill('#agentq', 'Are we over budget?'); pg.press('#agentq', 'Enter'); pg.wait_for_function("document.querySelector('.chatlog').innerText.includes('per person')", timeout=5000)
+        check('agent answers the budget question', '$450' in pg.inner_text('.chatlog'))
+        pg.click('.asuggest .chipbtn >> nth=4'); pg.wait_for_selector('.aopt', timeout=5000); pg.click('.aopt [data-act=agent-book] >> nth=0')
         for who in ['m0', 'm1']:
             pg.select_option('#agentside select', who); pg.click('.chatlog .prop.open [data-act=vote][data-v=y]'); pg.wait_for_timeout(200)
         pg.click('[data-act=agent-votes]'); pg.click('.daychip >> nth=2'); pg.wait_for_timeout(300)

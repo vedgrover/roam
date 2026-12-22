@@ -1099,6 +1099,7 @@ a.btn{text-decoration:none}
 .am.user .abub{background:var(--blue);color:var(--blue-ink);border-radius:18px 18px 4px 18px}
 .abub.ok{background:var(--mint);color:#2A1C17}
 .abub.typing{color:var(--muted)}
+.alist{margin:8px 0 0 18px;padding:0;font-size:15px;display:grid;gap:4px}
 .aopts{display:grid;gap:10px;margin-top:10px}
 .aopt{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
 .aoh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -2072,7 +2073,7 @@ function shrinkImage(file, max = 1000) {
   });
 }
 /* ---------- The Roam agent (free for everyone; listings are samples) ---------- */
-Object.assign(S, { agent: { busy: false, msgs: [{ id: 'hello', role: 'agent', text: "Hi, I'm the Roam agent. Tell me what your group needs, like a table for dinner or a hotel, and I'll find options that fit your budget and your friends' tastes. I always ask your group before booking anything." }] } });
+Object.assign(S, { agent: { busy: false, msgs: [{ id: 'hello', role: 'agent', text: "Hi, I'm the Roam agent. Ask me about your trip, like what's planned for a day, how the budget looks, or what your friends recommend. I can also suggest places and find a sample hotel or table. I always ask your group before adding or booking anything." }] } });
 TYPE.stay = ['Stay', '#E0866B'];
 const AGENT_AREAS = { marais: 'Le Marais', montmartre: 'Montmartre', louvre: 'Louvre', bastille: 'Bastille', 'latin quarter': 'Latin Quarter', canal: 'Canal Saint-Martin', 'grands boulevards': 'Grands Boulevards', 'gare du nord': 'Grands Boulevards', eiffel: 'Eiffel & 7th' };
 const AGENT_DB = {
@@ -2113,7 +2114,7 @@ function parseAsk(q) {
   if (kind === 'food' && !time) time = '19:30';
   return { kind, size, budget, area, day, dayNote, time, nights: Math.max(1, t.days.length - 1) };
 }
-function agentReply(q) {
+function bookReply(q) {
   const t = T(), P = parseAsk(q), d = t.days[P.day], out = { id: uid(), role: 'agent', parsed: P, options: [] };
   if (P.kind === 'food') {
     const all = AGENT_DB.food.filter(r => !onPlan(r.name)).map(r => ({ ...r, fr: friendRatings(r.name) }));
@@ -2137,6 +2138,108 @@ function agentReply(q) {
   }
   return out;
 }
+/* ---------- Understanding questions (keyword rules, no AI) ---------- */
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019']/g, '').replace(/[^a-z0-9$&:. ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const hasWord = (s, k) => (' ' + s + ' ').includes(' ' + k + ' ');
+const PLACE_KEYS = { falafel: ['falafel', 'fallafel', 'as du'], vosges: ['place des vosges', 'vosges square'], chartier: ['chartier'], louvre: ['louvre museum', 'the louvre', 'louvre'], breizh: ['breizh'], tuileries: ['tuileries'], sacre: ['sacre coeur', 'sacre cur', 'sacre'], relais: ['relais gascon', 'gascon'], orsay: ['orsay'], cler: ['rue cler', 'cler'], eiffel: ['eiffel'], seine: ['seine'], paulbert: ['paul bert'], shakes: ['shakespeare'], lux: ['luxembourg'], mouff: ['mouffetard'], perchoir: ['perchoir'], chapelle: ['sainte chapelle', 'chapelle'], berthillon: ['berthillon'], canal: ['canal picnic', 'canal saint martin picnic'], pain: ['du pain et des idees', 'du pain', 'escargot'], orangerie: ['orangerie'], rodin: ['rodin'], galeries: ['galeries lafayette', 'lafayette'] };
+const AREA_KEYS = [['Le Marais', ['marais']], ['Grands Boulevards', ['grands boulevards', 'gare du nord', 'opera', 'boulevards']], ['Montmartre', ['montmartre']], ['Eiffel & 7th', ['eiffel', '7th', 'trocadero']], ['\u00CEle de la Cit\u00E9', ['ile de la cite', 'notre dame', 'cite']], ['Bastille', ['bastille']], ['Latin Quarter', ['latin quarter']], ['\u00CEle Saint-Louis', ['ile saint louis', 'saint louis']], ['Canal Saint-Martin', ['canal', 'canal saint martin']], ['Louvre', ['louvre']]];
+const TYPE_WORDS = [['food', ['eat', 'food', 'lunch', 'dinner', 'brunch', 'breakfast', 'restaurant', 'hungry', 'snack', 'coffee', 'bakery', 'ice cream', 'crepe', 'crepes', 'cheap eats', 'bite', 'sandwich', 'picnic']], ['museum', ['museum', 'museums', 'art', 'gallery', 'galleries', 'monet', 'painting', 'paintings', 'culture']], ['walk', ['walk', 'park', 'garden', 'gardens', 'stroll', 'outdoor', 'outdoors', 'outside', 'relax', 'chill']], ['sight', ['view', 'views', 'sunset', 'sight', 'sights', 'landmark', 'landmarks', 'sightseeing', 'viewpoint']], ['drink', ['drink', 'drinks', 'bar', 'bars', 'nightlife', 'wine', 'cocktail', 'cocktails', 'rooftop', 'night']], ['shop', ['shop', 'shopping', 'bookshop', 'books', 'book store', 'souvenir', 'souvenirs']]];
+const TYPE_LABEL = { food: 'food', museum: 'museums', walk: 'walks and parks', sight: 'sights and views', drink: 'drinks', shop: 'shopping' };
+const findPlaces = s => Object.entries(PLACE_KEYS).filter(([, ks]) => ks.some(k => hasWord(s, k))).map(([id]) => CAT[id]);
+const findDay = s => {
+  const t = T(), last = t.days.length - 1, ord = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
+  const m = s.match(/\bday (\d)\b/); if (m && +m[1] >= 1 && +m[1] <= t.days.length) return +m[1] - 1;
+  const o = ord.findIndex(w => hasWord(s, w) && /\bday\b/.test(s)); if (o >= 0 && o <= last) return o;
+  if (/\b(last|final) day\b/.test(s)) return last;
+  const wds = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], wd = wds.findIndex(w => hasWord(s, w) || hasWord(s, w.slice(0, 3)));
+  if (wd >= 0) { const i = t.days.findIndex(d => pd(d.date).getDay() === wd); if (i >= 0) return i; return 'none:' + wds[wd]; }
+  return null;
+};
+const cap = x => x[0].toUpperCase() + x.slice(1);
+const dayLabel = i => `Day ${i + 1} (${fmtDay(T().days[i].date)})`;
+const placeLine = p => `${p.name}, ${p.area}. ${money(p.cost)}${p.cost ? ' each' : ''}.`;
+const planDay = name => { const it = allItems().find(i => i.place.name.toLowerCase() === name.toLowerCase()); return it ? it : null; };
+function placeCards(list, day) { return list.map(p => ({ ...p, loved: lovedBy(p.name), onPlan: planDay(p.name) })).slice(0, 4).map(p => ({ place: p, day })); }
+function scorePlace(p, f) {
+  const t = T(); let s = lovedBy(p.name).length * 3 + (t.saved.some(x => x.name === p.name) ? 1 : 0);
+  if (t.interests.some(i => (INT_TYPES[i] || []).includes(p.type))) s += 1;
+  if (f.area && p.area === f.area) s += 3; if (f.free) s -= p.cost / 20; return s;
+}
+const AGENT_HELP = "I can answer questions about your trip: the plan for any day, the budget, open votes, who's coming, and what your friends recommend. I can also suggest places by kind, price or area (like free things, museums, or somewhere to eat near the Louvre), and find a sample hotel or table. Nothing gets added to the plan without a group vote.";
+function infoReply(q) {
+  const t = T(), s = norm(q), out = { id: uid(), role: 'agent' };
+  const has = re => re.test(s), say = (text, extra) => Object.assign(out, { text }, extra || {});
+  const places = findPlaces(s), dayI = findDay(s), n = t.members.length, need = Math.floor(n / 2) + 1;
+  const other = CITIES.find(c => c.id !== 'paris' && c.name.length > 3 && hasWord(s, norm(c.name)));
+  const meal = has(/\b(dinner|lunch|brunch|breakfast|supper)\b/), stay = has(/\b(hotel|hostel|airbnb|accommodation|lodging|place to stay|rooms?|where (should|do|can|will) we (stay|sleep))\b/);
+  const bookWord = has(/\b(book|reserve|reservation|a table|table for|availability)\b/);
+  const detail = has(/(for|party of|group of) \d/) || has(/\b\d{1,2} ?(am|pm)\b/) || has(/(under|below|max|up to|budget) ?\$? ?\d/) || has(/\$ ?\d/);
+  const q1 = has(/^(what|which|where|who|how|why|is|are|do|does|can|should|any|tell|show|list|whats|hows)\b/);
+  if (other) return say(`I only have sample places for Paris right now, so I can't help with ${other.name} yet. Ask me about the Paris trip and I'll answer.`);
+  if (typeof dayI === 'string') return say(`${cap(dayI.slice(5))} isn't on your trip dates (${fmtRange(t.start, t.end)}). Your days are ${t.days.map((d, i) => `Day ${i + 1}, ${fmtDay(d.date)}`).join('; ')}.`);
+  if (/^(hi|hello|hey|yo|good (morning|evening|afternoon))\b/.test(s) && s.split(' ').length < 5) return say("Hi! Ask me about your plan, your budget, what your friends recommend, or where to eat. What do you want to know?");
+  if (has(/\b(thanks|thank you|thx|cheers)\b/)) return say("You're welcome. Ask me anything else about the trip.");
+  if (has(/\b(what can you do|help me|what do you do|how do you work|how does this work|what are you)\b/) || s === 'help') return say(AGENT_HELP);
+  if (has(/\b(how (does|do) (the )?(vote|voting|votes)|what happens when we vote|how many votes)\b/)) return say(`Changes to the plan need a group vote. With ${n} people, ${need} yes votes pass it. Times and notes anyone can edit without a vote.`);
+  const wantsBook = stay || (bookWord && (meal || has(/\b(table|restaurant|dinner|lunch)\b/))) || (meal && detail && !q1) || (stay && !q1);
+  if (wantsBook && !(has(/where (are|is|do) we/) && stay && !bookWord)) return null;
+  if (bookWord && places.length && !meal) return say(`I can't book tickets for ${places[0].name} yet. I can only find hotels and restaurant tables for now (sample listings). Want me to suggest it to your group for the plan instead?`, { places: placeCards(places, S.day) });
+  if (has(/\b(vote|votes|voting|proposal|proposals|pending|waiting on|need to approve|still open|open changes)\b/)) {
+    const op = t.proposals.filter(p => p.status === 'open');
+    if (!op.length) return say('Nothing is waiting for a vote right now.');
+    const nm = p => p.type === 'remove' ? `Remove ${p.itemName}` : `${p.type === 'swap' ? 'Swap in' : 'Add'} ${p.place.name}`;
+    return say(`${op.length} change${op.length > 1 ? 's are' : ' is'} waiting on votes. Each needs ${need} of ${n} yes votes.`, { lines: op.map(p => `${nm(p)} on ${dayLabel(p.day)}: ${Object.values(p.votes).filter(v => v === 'y').length} yes, ${Object.values(p.votes).filter(v => v === 'n').length} no. ${p.reason || ''}`) });
+  }
+  const planWords = has(/\b(plan|itinerary|schedule|agenda|doing|going to do|on the list|lined up|overview|summary)\b/);
+  const ideaWords = has(/\b(should we|ideas?|suggest|recommend|what to do|things to do|add|options?|looking for|find|somewhere|anything|something)\b/);
+  if (places.length && has(/\b(when|what time|which day|already|is it on|are we (going|doing)|on the plan)\b/)) {
+    const pl = places[0], it = planDay(pl.name);
+    return say(it ? `${pl.name} is on ${dayLabel(it.day)} at ${fmtTime(it.time)}.` : `${pl.name} isn't on the plan yet. Want me to suggest it to your group?`, it ? {} : { places: placeCards([pl], S.day) });
+  }
+  if (dayI !== null && !ideaWords || (!planWords ? false : dayI === null && !ideaWords)) {
+    if (dayI !== null) { const d = t.days[dayI]; const its = [...d.items].sort((a, b) => a.time.localeCompare(b.time)); return say(its.length ? `${dayLabel(dayI)}: ${d.theme || 'Open day'}.` : `${dayLabel(dayI)} has nothing planned yet.`, { lines: its.map(i => `${fmtTime(i.time)}: ${i.place.name} (${i.place.area}, ${money(i.place.cost)})`) }); }
+    return say(`Your plan has ${t.days.length} days in ${t.destination.split(',')[0]}.`, { lines: t.days.map((d, i) => `${dayLabel(i)}: ${d.theme || 'Open day'}, ${d.items.length} stops`) });
+  }
+  if (has(/\b(budget|cost|spend|spent|spending|expensive|price|afford|per person|how much|total|money|cheapest|pricey)\b/) && !places.length) {
+    const est = estimate(), left = t.budget - est, items = allItems().filter(i => i.place.cost).sort((a, b) => b.place.cost - a.place.cost);
+    const perDay = t.days.map((d, i) => `${dayLabel(i)}: $${d.items.reduce((a, x) => a + (x.place.cost || 0), 0)}`);
+    return say(`The plan costs about $${est} per person (not counting hotel or transport), and your budget is $${t.budget} per person. ${left >= 0 ? `That leaves $${left}.` : `That is $${-left} over budget.`}${items[0] ? ` The priciest stop is ${items[0].place.name} at $${items[0].place.cost}.` : ''}`, { lines: perDay });
+  }
+  const fname = t.friends.find(f => f.id !== 'you' && hasWord(s, norm(f.name)));
+  if (fname || has(/\b(friends?|everyone|they|tips?|loved|rated|favou?rites?|who (recommended|suggested|sent|saved))\b/) && !places.length) {
+    const fl = fname ? [fname] : t.friends.filter(f => f.id !== 'you');
+    const rows = fl.flatMap(f => f.places.map(p => ({ f, p }))).sort((a, b) => b.p.rating - a.p.rating);
+    if (!rows.length) return say(fname ? `${fname.name} hasn't shared any places for this trip.` : "Your friends haven't shared any places for this trip yet.");
+    return say(fname ? `${fname.name} recommends:` : "Here's what your friends rated highest:", { lines: rows.slice(0, 8).map(({ f, p }) => `${p.name}${fname ? '' : ` (${f.name})`}: ${p.rating} out of 5. ${p.note}${planDay(p.name) ? ` On your plan, ${dayLabel(planDay(p.name).day)}.` : ''}`), places: placeCards(rows.map(r => CAT[r.p.id] || r.p).filter(p => !planDay(p.name)), S.day) });
+  }
+  if (has(/\b(who is|whos|who are|who s) (coming|going|on)|\bwho (is|are) (coming|going|on)|\bmembers\b|\bhow many (people|days|nights)\b|\bwhen (are we|is the trip|do we)\b|\bdates\b|\bwhere are we (going|staying)\b|\bour trip\b|\bhow long\b/)) {
+    return say(`${t.name}: ${t.destination}, ${fmtRange(t.start, t.end)} (${t.days.length} days). ${n} people: ${t.members.map(m => m.name).join(', ')}.${t.hotel ? ` You're staying around ${t.hotel}.` : ''} Budget is $${t.budget} per person.`);
+  }
+  if (places.length === 1 && !has(/\b(near|around|close to|next to|by|walking distance|nearby)\b/)) {
+    const p = places[0], it = planDay(p.name), by = lovedBy(p.name), src = p.src && p.src.by ? ` Sent by ${p.src.by}.` : '';
+    const lines = [`${p.area}. ${p.cost ? `About $${p.cost} each.` : 'Free.'} ${p.indoor ? 'Mostly indoors.' : 'Mostly outdoors.'}`, by.length ? `${by.join(' and ')} loved it.` : '', it ? `It's on your plan: ${dayLabel(it.day)} at ${fmtTime(it.time)}.` : 'It is not on your plan yet.'].filter(Boolean);
+    return say(`${p.name}: ${p.why}${src}`, { lines, places: it ? [] : placeCards([p], S.day) });
+  }
+  // suggestions by kind, price, weather and area
+  const f = { type: null, free: has(/\b(free|no cost|nothing|cheap|cheapest|budget)\b/), indoor: has(/\b(rain|rainy|raining|indoors?|inside|cold|wet|weather|snow)\b/), outdoor: has(/\b(sunny|nice weather|outside|outdoors?|sunshine|warm)\b/) && !has(/\boutside of\b/), area: null, max: null };
+  const tw = TYPE_WORDS.find(([, ws]) => ws.some(w => hasWord(s, w) || s.includes(w + ' ') && w.length > 4)); if (tw) f.type = tw[0];
+  if (meal || has(/\b(eat|hungry|snack)\b/)) f.type = 'food';
+  const mx = s.match(/(under|below|less than|max|up to) ?\$? ?(\d{1,3})\b/) || s.match(/\$ ?(\d{1,3})\b/); if (mx) f.max = +mx[mx.length - 1];
+  const nearPlace = places.length && has(/\b(near|around|close to|next to|by|walking distance|nearby)\b/) ? places[0] : null;
+  if (nearPlace) f.area = nearPlace.area; else { const ae = AREA_KEYS.find(([, ks]) => ks.some(k => hasWord(s, k))); if (ae) f.area = ae[0]; }
+  const ok = f.type || f.free || f.indoor || f.outdoor || f.area || f.max != null || ideaWords || has(/\b(what|where) (should|can|to)\b/);
+  if (!ok) return say(`I'm not sure what you're asking. ${AGENT_HELP}`);
+  let pool = Object.values(CAT).filter(p => !nearPlace || p.id !== nearPlace.id);
+  const filt = x => (!f.type || x.type === f.type) && (!f.free || x.cost <= 10) && (f.max == null || x.cost <= f.max) && (!f.indoor || x.indoor) && (!f.outdoor || !x.indoor) && (!f.area || x.area === f.area);
+  let list = pool.filter(filt), widened = '';
+  if (!list.length && f.area) { const l2 = pool.filter(x => filt({ ...x, area: f.area })); if (l2.length) { list = l2; widened = ` Nothing matched in ${f.area}, so these are from other areas.`; } }
+  if (!list.length) return say("I don't have a sample place that fits all of that. Try fewer filters, like just \"free things\" or \"museums\".");
+  const fresh = list.filter(x => !planDay(x.name)); const use = (fresh.length ? fresh : list).sort((a, b) => scorePlace(b, f) - scorePlace(a, f)).slice(0, 4);
+  const bits = [f.type ? TYPE_LABEL[f.type] : 'places', f.free ? 'that are free or cheap' : '', f.max != null ? `under $${f.max}` : '', f.indoor ? 'that are indoors' : '', f.outdoor ? 'that are outdoors' : '', f.area ? (nearPlace ? `near ${nearPlace.name}` : `in ${f.area}`) : ''].filter(Boolean).join(' ');
+  const day = dayI !== null ? dayI : S.day;
+  return say(`Here ${use.length === 1 ? 'is 1 idea' : `are ${use.length} ideas`} for ${bits}. ${fresh.length ? '' : 'All of these are already on your plan. '}Friends' picks come first.${widened} These are sample places.`, { places: use.map(p => ({ place: { ...p, loved: lovedBy(p.name), onPlan: planDay(p.name) }, day })) });
+}
+function agentReply(q) { ensureTrip(); return infoReply(q) || bookReply(q); }
 const agentPush = m => { S.agent.msgs.push({ id: uid(), ...m }); };
 function bookingLine(p) { const b = p.booking; return b.kind === 'stay' ? `${b.nights} nights at ${p.place.name.replace('Check in: ', '')} for ${b.size}` : `Table for ${b.size} at ${fmtTime(p.time)} at ${p.place.name}`; }
 function agentNotify(p) {
@@ -2153,11 +2256,17 @@ function optHTML(m, o, i) {
     <p>$${o.price} per night. ${o.rooms} ${o.rooms > 1 ? 'rooms' : 'room'} for ${P.size}: $${o.total} for ${P.nights} nights, about $${o.each} each.</p>
     <div class="slots"><button class="btn small" data-act="agent-book" data-m="${m.id}" data-i="${i}" data-t="15:00">Book ${P.nights} nights</button></div></div>`;
 }
+function placeOptHTML(m, o, i) {
+  const p = o.place, it = p.onPlan, by = p.loved && p.loved.length ? ` ${esc(p.loved.join(' and '))} loved it.` : '';
+  return `<div class="aopt"><div class="aoh"><b>${esc(p.name)}</b><span class="hint">${esc(p.area)}</span></div>
+    <p>${p.cost ? '$' + p.cost + ' each.' : 'Free.'}${by} ${esc(p.why)}</p>
+    <div class="slots">${it ? `<span class="chip">On Day ${it.day + 1} at ${fmtTime(it.time)}</span>` : `<button class="btn ghost small" data-act="agent-suggest" data-m="${m.id}" data-i="${i}">Suggest for Day ${o.day + 1}</button>`}</div></div>`;
+}
 function msgHTML(m) {
   const av = '<span class="av big" style="background:var(--blue);color:var(--blue-ink)">R</span>';
   if (m.role === 'user') return `<div class="am user"><div class="abub">${esc(m.text)}</div></div>`;
   if (m.kind === 'proposal') { const p = S.trip && S.trip.proposals.find(x => x.id === m.pid); return `<div class="am">${av}<div class="abody">${p ? propCard(p) : ''}</div></div>`; }
-  return `<div class="am">${av}<div class="abody"><div class="abub${m.ok ? ' ok' : ''}">${m.ok ? '<b>&#10003;</b> ' : ''}${esc(m.text)}</div>${m.options ? `<div class="aopts">${m.options.map((o, i) => optHTML(m, o, i)).join('')}</div>` : ''}</div></div>`;
+  return `<div class="am">${av}<div class="abody"><div class="abub${m.ok ? ' ok' : ''}">${m.ok ? '<b>&#10003;</b> ' : ''}${esc(m.text)}</div>${m.lines ? `<ul class="alist">${m.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${m.places && m.places.length ? `<div class="aopts">${m.places.map((o, i) => placeOptHTML(m, o, i)).join('')}</div>` : ''}${m.options ? `<div class="aopts">${m.options.map((o, i) => optHTML(m, o, i)).join('')}</div>` : ''}</div></div>`;
 }
 const agentLogHTML = () => S.agent.msgs.map(msgHTML).join('') + (S.agent.busy ? `<div class="am"><span class="av big" style="background:var(--blue);color:var(--blue-ink)">R</span><div class="abub typing">Searching options for your group...</div></div>` : '');
 function agentSideHTML() {
@@ -2169,7 +2278,7 @@ function agentSideHTML() {
   return `<div class="card">${trip}</div>
   <div class="card"><h3>How the agent behaves</h3><ul class="tick"><li>Stays within the budget you give it</li><li>Ranks places your friends rated first</li><li>Asks your group before booking anything</li><li>Adds approved bookings to your itinerary</li></ul></div>`;
 }
-const AGENT_CHIPS = ['Dinner for 4 in Le Marais on Wednesday around 8pm, under $35 each', 'Hotel in Montmartre under $120 a night', 'Lunch near the Louvre under $25', 'A cheap hotel for all of us near Gare du Nord'];
+const AGENT_CHIPS = ['What is on day 2?', 'Are we over budget?', 'What do my friends recommend?', 'Free things to do on a rainy day', 'Dinner for 4 in Le Marais on Wednesday around 8pm, under $35 each', 'Hotel in Montmartre under $120 a night'];
 function agentTab() { return agentHTML(); }
 function agentHTML() {
   return `<div class="agentwrap"><section>
@@ -2325,6 +2434,16 @@ document.addEventListener('change', e => { if (e.target.id === 'feedsort') { S.f
 Object.assign(ACT, {
   'agent-ask': b => agentSend(b.dataset.q),
   'agent-votes': () => { S.view = 'trip'; S.tab = 'plan'; render(true); },
+  'agent-suggest': b => {
+    ensureTrip(); const m = S.agent.msgs.find(x => x.id === b.dataset.m); if (!m) return;
+    const o = m.places[+b.dataset.i], p = o.place, before = T().proposals.length;
+    const place = { id: p.id, name: p.name, area: p.area, type: p.type, cost: p.cost, indoor: p.indoor, why: p.why, src: p.src };
+    const pr = propose({ type: 'add', day: o.day, time: TIME_DEFAULT[p.type] || '15:00', place, reason: 'Suggested by the Roam agent.', stay: true });
+    if (!pr || T().proposals.length === before) { agentPush({ role: 'agent', text: `${p.name} is already on the plan or waiting for a vote.` }); renderAgent(); return; }
+    const n = T().members.length, need = Math.floor(n / 2) + 1;
+    if (pr.status === 'open') { agentPush({ role: 'agent', text: `I've sent ${p.name} to your group for Day ${o.day + 1}. It is added once ${need} of ${n} say yes.` }); agentPush({ kind: 'proposal', role: 'agent', pid: pr.id }); }
+    renderAgent();
+  },
   'agent-book': b => {
     ensureTrip(); const m = S.agent.msgs.find(x => x.id === b.dataset.m); if (!m) return;
     const o = m.options[+b.dataset.i], P = m.parsed, tm = b.dataset.t, ref = 'RM-' + Math.random().toString(36).slice(2, 6).toUpperCase();
