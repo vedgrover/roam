@@ -757,7 +757,7 @@ button{cursor:pointer}
 .field{display:grid;gap:6px;margin-bottom:16px}
 .field label,.lab{font-weight:600;font-size:14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-input[type=text],input[type=search],input[type=url],input[type=date],input[type=number],input[type=time],select,textarea{
+input[type=text],input[type=email],input[type=search],input[type=url],input[type=date],input[type=number],input[type=time],select,textarea{
   width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;min-height:44px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:transparent}
 textarea{min-height:84px;resize:vertical}
@@ -1099,6 +1099,8 @@ a.btn{text-decoration:none}
 .am.user .abub{background:var(--blue);color:var(--blue-ink);border-radius:18px 18px 4px 18px}
 .abub.ok{background:var(--mint);color:#2A1C17}
 .abub.typing{color:var(--muted)}
+.hide-sm{}
+@media (max-width:560px){.hide-sm{display:none!important}.htabbar .tabs{display:flex;width:100%}.htabbar .tab{padding:9px 0;flex:1 1 0;font-size:14px;text-align:center}}
 .alist{margin:8px 0 0 18px;padding:0;font-size:15px;display:grid;gap:4px}
 .aopts{display:grid;gap:10px;margin-top:10px}
 .aopt{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
@@ -1414,11 +1416,11 @@ async function submitTrip(f) {
 /* ---------- views ---------- */
 function nav(inApp) {
   return `<div class="nav"><button class="logo" data-act="home" aria-label="Roam home"><svg class="wordmark" role="img" aria-label="Roam"><use href="#roam-logo"/></svg></button>
-  <div class="nav-r"><button class="btn ghost small" id="installbtn" data-act="install" hidden>Install app</button>${inApp ? `<button class="btn ghost small" data-act="to-map">Map</button><button class="btn ghost small" data-act="new">New trip</button>` : `<button class="btn ghost small" data-act="demo">Demo trip</button><button class="btn small" data-act="new">Plan a trip</button>`}</div></div>`;
+  <div class="nav-r"><button class="btn ghost small" id="installbtn" data-act="install" hidden>Install app</button>${inApp ? `<button class="btn ghost small" data-act="to-map">Map</button><button class="btn ghost small" data-act="new">New trip</button>` : `<button class="btn ghost small hide-sm" data-act="demo">Demo trip</button>${S.user ? `<button class="btn ghost small" data-act="account" aria-label="Your account">${av({ name: S.user.name, color: '#E58A6C' })} ${esc(S.user.name.split(' ')[0])}</button>` : `<button class="btn ghost small" data-act="signup">Sign up</button>`}<button class="btn small" data-act="new">Plan a trip</button>`}</div></div>`;
 }
 function home() {
-  const tab = S.homeTab, tabs = [['feed', 'Feed'], ['map', 'Map'], ['agent', 'Agent'], ['about', 'About']];
-  const body = tab === 'feed' ? feedPage() : tab === 'map' ? mapPage() : tab === 'agent' ? agentPage() : aboutPage();
+  const tab = S.homeTab, tabs = [['feed', 'Feed'], ['map', 'Map'], ['friends', 'Friends'], ['agent', 'Agent'], ['about', 'About']];
+  const body = tab === 'feed' ? feedPage() : tab === 'map' ? mapPage() : tab === 'friends' ? friendsPage() : tab === 'agent' ? agentPage() : aboutPage();
   return `<div class="navbar"><div class="wrap">${nav(false)}</div></div>
   <div class="htabbar"><div class="wrap"><nav class="tabs" aria-label="Home sections">${tabs.map(([k, l]) => `<button class="tab" data-act="htab" data-t="${k}" ${tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav></div></div>
   ${body}${modal()}`;
@@ -1644,6 +1646,19 @@ function modal() {
     <p class="err" id="add-err" role="alert"></p>
     <div class="acts"><button class="btn ghost small" data-act="close">Cancel</button><button class="btn small" data-act="prop-custom">Propose</button></div>`;
   }
+  if (m.type === 'signup') body = `<h3>Create your Roam account</h3><p class="hint" style="margin:0 0 16px"><b>Demo:</b> nothing is saved or sent anywhere, and there is no password. It resets when you close the app.</p>
+    <form data-form="signup" novalidate>
+    <div class="field"><label for="su-n">Full name</label><input type="text" id="su-n" name="name" autocomplete="name" placeholder="Alex Rivera"></div>
+    <div class="field"><label for="su-e">Email</label><input type="email" id="su-e" name="email" autocomplete="email" placeholder="you@uchicago.edu"></div>
+    <div class="field"><label for="su-h">Username (optional)</label><input type="text" id="su-h" name="handle" autocomplete="off" placeholder="@alex"></div>
+    <div class="field"><label for="su-s">School</label><select id="su-s" name="school"><option>University of Chicago</option><option>Another university</option><option>Not a student</option></select></div>
+    <p class="err" id="su-err" role="alert"></p>
+    <div class="acts"><button class="btn ghost small" type="button" data-act="close">Cancel</button><button class="btn small" type="submit">Create account</button></div></form>`;
+  if (m.type === 'account' && S.user) { const u = S.user; body = `<h3>${m.fresh ? `Welcome to Roam, ${esc(u.name.split(' ')[0])}` : esc(u.name)}</h3>
+    <p class="hint" style="margin:0 0 14px"><b>Demo account.</b> Nothing is saved or sent, and it resets when you close the app.</p>
+    <div class="frow" style="border-top:0">${av({ name: u.name, color: '#E58A6C' }, true)}<div><b>${esc(u.name)}</b><span class="hint">${esc(u.email)}${u.handle ? ', ' + esc(u.handle) : ''}</span></div><span></span></div>
+    <p class="hint">${esc(u.school)}</p>
+    <div class="acts"><button class="btn ghost small" data-act="signout">Sign out</button><button class="btn small" data-act="find-friends">Add friends</button></div>`; }
   return `<div class="modal-bg" data-act="bg"><div class="modal" role="dialog" aria-modal="true" aria-label="Dialog">${body}</div></div>`;
 }
 
@@ -1992,6 +2007,7 @@ function feedPostsHTML() {
 function feedSideHTML() {
   const wl = [...S.wish].filter(id => CITY[id]);
   return `<div class="tripbox" style="margin:0"><div><b>Paris Spring Break</b><span>Mar 22 to 25 with Maya, Jonah and Priya. 2 votes waiting.</span></div><button class="btn small" data-act="open-trip">Open</button></div>
+  <div class="card"><h3>Friends</h3><p class="hint" style="margin-bottom:10px">Follow friends to see their places here.</p><button class="btn small" data-act="find-friends" style="width:100%">Add friends</button></div>
   <div class="card"><h3>Your wishlist</h3>
     ${wl.length ? wl.map(id => { const c = CITY[id], n = new Set(circleVisits(id).filter(v => v.f.id !== 'you').map(v => v.f.id)).size; return `<div class="wl"><div><b>${esc(c.name)}</b><span class="hint">${esc(c.country)}${n ? `, ${n} ${n > 1 ? 'friends have' : 'friend has'} been` : ''}</span></div><div class="wl-acts"><button class="btn ghost small" data-act="feed-city" data-c="${id}">Posts</button><button class="iconx" data-act="wish-remove" data-c="${id}" aria-label="Remove ${esc(c.name)} from your wishlist">&times;</button></div></div>`; }).join('') : `<p class="hint">Tap Want to go on a post to save its city here.</p>`}
     ${wl.length ? `<p class="hint" style="margin-top:10px">Wishlist cities also get a star on the map.</p>` : ''}</div>
@@ -2301,6 +2317,34 @@ function agentSend(q) {
 function agentPage() {
   return `<div class="wrap agentpage"><div class="rowhead"><div><h1 class="feedh">Roam agent</h1><p class="hint" style="margin-top:6px">Ask for a hotel or a table. Your group votes before anything is booked.</p></div></div>${agentHTML()}</div>`;
 }
+
+/* ---------- Friends (demo: sample people, invites go nowhere) ---------- */
+Object.assign(S, { user: null, friendQ: '' });
+function friendRowHTML(id, follow) {
+  const f = FR[id], cs = citiesOf(id).length;
+  return `<div class="frow">${avF(f, true)}<div><b>${esc(f.name)}</b> <span class="hint">${esc(f.handle)}</span><span class="hint" style="display:block">${f.visits.length} places in ${cs} ${cs === 1 ? 'city' : 'cities'}</span></div>${follow ? `<button class="btn small" data-act="friend-follow" data-id="${id}">Follow</button>` : `<span class="status st-approved">Following</span>`}</div>`;
+}
+function friendResultsHTML() {
+  const q = S.friendQ.trim().toLowerCase().replace(/^@/, '');
+  const pool = Object.keys(FR).filter(id => !S.circle.includes(id) && id !== 'you');
+  const hits = pool.filter(id => !q || FR[id].name.toLowerCase().includes(q) || FR[id].handle.toLowerCase().includes(q));
+  if (hits.length) return `${q ? '' : '<p class="hint" style="margin-top:10px">People you may know</p>'}${hits.map(id => friendRowHTML(id, true)).join('')}`;
+  if (q) return `<p class="hint" style="margin-top:12px">No one called "${esc(S.friendQ.trim())}" is on this demo. Invite them below, or copy the link and send it.</p>`;
+  return `<p class="hint" style="margin-top:12px">You're following everyone in the demo. Invite someone new below.</p>`;
+}
+function friendsPage() {
+  return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>
+  <p class="hint" style="margin:6px 0 18px">Follow friends to see their places in your feed and on your map. <b>Demo:</b> these are sample people, and invites aren't sent to anyone yet.</p>
+  <div class="card" style="margin-bottom:16px"><h3>Find friends</h3>
+    <label class="sr" for="fq">Search by name or username</label>
+    <input type="search" id="fq" placeholder="Search by name or @username" value="${esc(S.friendQ)}" autocomplete="off" style="width:100%">
+    <div id="fresults">${friendResultsHTML()}</div></div>
+  <div class="card" style="margin-bottom:16px"><h3>Invite someone</h3>
+    <form data-form="friend-invite"><div class="inline-form"><div><label class="sr" for="finv">Name, email or username</label><input type="text" id="finv" name="who" placeholder="Name, email or @username" autocomplete="off"></div><button class="btn small" type="submit">Invite</button></div><p class="err" id="finv-err" role="alert" style="margin-top:6px"></p></form>
+    ${S.invited.map(n => `<div class="frow"><span class="av big avdash">${esc(n[0].toUpperCase())}</span><div><b>${esc(n)}</b><span class="hint">Invited (demo). Nothing was sent.</span></div><span class="hint">Pending</span></div>`).join('')}
+    <p style="margin-top:12px"><button class="btn ghost small" data-act="copy-link">Copy link to this demo</button></p></div>
+  <div class="card"><h3>Your friends (${S.circle.length})</h3>${S.circle.map(id => friendRowHTML(id, false)).join('')}</div></div>`;
+}
 /* ---------- events ---------- */
 function detect(u) {
   const s = u.toLowerCase();
@@ -2391,6 +2435,17 @@ document.addEventListener('submit', e => {
     const who = (d.who || '').trim(); if (!who) { document.getElementById('inv-err').textContent = 'Enter a name or @handle to invite.'; return; }
     S.invited.push(who); S.feedExtra.unshift({ t: 'follow', text: `You invited ${who} to Roam.` }); renderSide(); toast(`Invite ready for ${who}. They show up on your map once they join.`);
   }
+  if (kind === 'friend-invite') {
+    const who = (d.who || '').trim(); if (!who) { document.getElementById('finv-err').textContent = 'Enter a name, email or @username to invite.'; return; }
+    S.invited.push(who); S.feedExtra.unshift({ t: 'follow', text: `You invited ${who} to Roam.` }); render(); toast(`Invite saved for ${who} (demo). Nothing was sent.`);
+  }
+  if (kind === 'signup') {
+    const name = (d.name || '').trim(), email = (d.email || '').trim(), err = document.getElementById('su-err');
+    if (!name) { err.textContent = 'Enter your name.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Enter a valid email, like you@uchicago.edu.'; return; }
+    const h = (d.handle || '').trim().replace(/^@?/, '@'); S.user = { name, email, school: d.school, handle: h.length > 1 ? h : '' };
+    S.modal = { type: 'account', fresh: true }; render();
+  }
   if (kind === 'ask') {
     const q = (d.q || '').trim(); if (!q) { document.getElementById('ask-err').textContent = 'Write a question so your circle knows what to answer.'; return; }
     const city = form.dataset.c, names = [...new Set(circleVisits(city).map(v => v.f.name))];
@@ -2429,11 +2484,21 @@ Object.assign(ACT, {
   'feed-clear': () => { S.feedQ = ''; const q = document.getElementById('feedq'); if (q) q.value = ''; renderFeed(); },
   'wish-remove': b => { const id = b.dataset.c; S.wish.delete(id); renderFeed(); toast(`Removed ${CITY[id].name} from your wishlist.`); },
 });
-document.addEventListener('input', e => { if (e.target.id === 'feedq') { S.feedQ = e.target.value; S.feedN = 8; renderFeed(); } });
+document.addEventListener('input', e => { if (e.target.id === 'fq') { S.friendQ = e.target.value; const r = document.getElementById('fresults'); if (r) r.innerHTML = friendResultsHTML(); } if (e.target.id === 'feedq') { S.feedQ = e.target.value; S.feedN = 8; renderFeed(); } });
 document.addEventListener('change', e => { if (e.target.id === 'feedsort') { S.feedSort = e.target.value; S.feedN = 8; renderFeed(); } });
 Object.assign(ACT, {
   'agent-ask': b => agentSend(b.dataset.q),
   'agent-votes': () => { S.view = 'trip'; S.tab = 'plan'; render(true); },
+  signup: () => { S.modal = { type: 'signup' }; render(); },
+  account: () => { S.modal = { type: 'account' }; render(); },
+  signout: () => { S.user = null; S.modal = null; render(); toast('Signed out of the demo account.'); },
+  'find-friends': () => { S.modal = null; S.view = 'home'; S.homeTab = 'friends'; render(true); },
+  'friend-follow': b => {
+    const id = b.dataset.id, f = FR[id]; if (!f || S.circle.includes(id)) return;
+    S.suggest = S.suggest.filter(x => x !== id); S.circle.push(id); S.feedExtra.unshift({ t: 'follow', text: `You followed ${f.name}.` });
+    render(); toast(`Following ${f.name}. Their places now show in your feed and on your map.`);
+  },
+  'copy-link': () => { const url = location.origin + location.pathname; const done = () => toast('Link copied. Anyone with it can open the demo.'); (navigator.clipboard ? navigator.clipboard.writeText(url).then(done, () => toast(url)) : toast(url)); },
   'agent-suggest': b => {
     ensureTrip(); const m = S.agent.msgs.find(x => x.id === b.dataset.m); if (!m) return;
     const o = m.places[+b.dataset.i], p = o.place, before = T().proposals.length;
