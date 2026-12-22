@@ -38,7 +38,7 @@ def main():
         ctx = b.new_context(viewport={'width': 1440, 'height': 900}); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); block_outside(pg)
         pg.goto(base); pg.wait_for_selector('.htabbar'); pg.wait_for_timeout(500)
-        check('home tabs', pg.eval_on_selector_all('.htabbar .tab', 'els => els.map(e => e.textContent.trim())') == ['Feed', 'Map', 'Roam+', 'About'])
+        check('home tabs', pg.eval_on_selector_all('.htabbar .tab', 'els => els.map(e => e.textContent.trim())') == ['Feed', 'Map', 'Agent', 'About'])
         check('feed shows 8 posts', pg.locator('.post').count() == 8)
         pg.fill('#feedq', 'lisbon'); pg.wait_for_timeout(200)
         check('feed search by city', pg.locator('.post').count() == 1); pg.fill('#feedq', '')
@@ -50,7 +50,7 @@ def main():
         check('every stop says where it came from', pg.locator('.stops .stop .from').count() == 6)
         pg.click('.prop.open >> nth=0 >> [data-act=vote][data-v=y]'); pg.wait_for_timeout(300)
         check('approving a vote turns an option into a stop', pg.locator('.stop.pending').count() == 1)
-        pg.click('.tab[data-t=agent]'); pg.click('[data-act=plus-open]'); pg.click('[data-act=plus-start]'); pg.click('[data-act=plus-confirm]')
+        pg.click('.tab[data-t=agent]'); 
         pg.click('.asuggest .chipbtn >> nth=0'); pg.wait_for_selector('.aopt', timeout=5000); pg.click('.aopt [data-act=agent-book] >> nth=0')
         for who in ['m0', 'm1']:
             pg.select_option('#agentside select', who); pg.click('.chatlog .prop.open [data-act=vote][data-v=y]'); pg.wait_for_timeout(200)

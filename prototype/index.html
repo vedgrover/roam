@@ -1416,8 +1416,8 @@ function nav(inApp) {
   <div class="nav-r"><button class="btn ghost small" id="installbtn" data-act="install" hidden>Install app</button>${inApp ? `<button class="btn ghost small" data-act="to-map">Map</button><button class="btn ghost small" data-act="new">New trip</button>` : `<button class="btn ghost small" data-act="demo">Demo trip</button><button class="btn small" data-act="new">Plan a trip</button>`}</div></div>`;
 }
 function home() {
-  const tab = S.homeTab, tabs = [['feed', 'Feed'], ['map', 'Map'], ['premium', 'Roam+'], ['about', 'About']];
-  const body = tab === 'feed' ? feedPage() : tab === 'map' ? mapPage() : tab === 'premium' ? premiumPage() : aboutPage();
+  const tab = S.homeTab, tabs = [['feed', 'Feed'], ['map', 'Map'], ['agent', 'Agent'], ['about', 'About']];
+  const body = tab === 'feed' ? feedPage() : tab === 'map' ? mapPage() : tab === 'agent' ? agentPage() : aboutPage();
   return `<div class="navbar"><div class="wrap">${nav(false)}</div></div>
   <div class="htabbar"><div class="wrap"><nav class="tabs" aria-label="Home sections">${tabs.map(([k, l]) => `<button class="tab" data-act="htab" data-t="${k}" ${tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav></div></div>
   ${body}${modal()}`;
@@ -1643,7 +1643,6 @@ function modal() {
     <p class="err" id="add-err" role="alert"></p>
     <div class="acts"><button class="btn ghost small" data-act="close">Cancel</button><button class="btn small" data-act="prop-custom">Propose</button></div>`;
   }
-  if (m.type === 'checkout') body = `<h3>Start Roam+</h3><div class="plancard mini"><div class="price">$9.99<span> per month</span></div><p class="hint" style="margin-top:6px">The Roam agent for hotels and restaurants.</p></div><p class="hint" style="margin-top:14px">This is a demo checkout. No card is collected and nothing is charged. In the real product, payment would run through a payment provider such as Stripe.</p><div class="acts"><button class="btn ghost small" data-act="close">Not now</button><button class="btn" data-act="plus-confirm">Unlock Roam+ (demo)</button></div>`;
   return `<div class="modal-bg" data-act="bg"><div class="modal" role="dialog" aria-modal="true" aria-label="Dialog">${body}</div></div>`;
 }
 
@@ -2072,8 +2071,8 @@ function shrinkImage(file, max = 1000) {
     fr.onerror = () => rej(new Error('read failed')); fr.readAsDataURL(file);
   });
 }
-/* ---------- Roam+ and the booking agent (simulated) ---------- */
-Object.assign(S, { premium: false, agent: { busy: false, msgs: [{ id: 'hello', role: 'agent', text: "Hi, I'm the Roam agent. Tell me what your group needs, like a table for dinner or a hotel, and I'll find options that fit your budget and your friends' tastes. I always ask your group before booking anything." }] } });
+/* ---------- The Roam agent (free for everyone; listings are samples) ---------- */
+Object.assign(S, { agent: { busy: false, msgs: [{ id: 'hello', role: 'agent', text: "Hi, I'm the Roam agent. Tell me what your group needs, like a table for dinner or a hotel, and I'll find options that fit your budget and your friends' tastes. I always ask your group before booking anything." }] } });
 TYPE.stay = ['Stay', '#E0866B'];
 const AGENT_AREAS = { marais: 'Le Marais', montmartre: 'Montmartre', louvre: 'Louvre', bastille: 'Bastille', 'latin quarter': 'Latin Quarter', canal: 'Canal Saint-Martin', 'grands boulevards': 'Grands Boulevards', 'gare du nord': 'Grands Boulevards', eiffel: 'Eiffel & 7th' };
 const AGENT_DB = {
@@ -2171,10 +2170,7 @@ function agentSideHTML() {
   <div class="card"><h3>How the agent behaves</h3><ul class="tick"><li>Stays within the budget you give it</li><li>Ranks places your friends rated first</li><li>Asks your group before booking anything</li><li>Adds approved bookings to your itinerary</li></ul></div>`;
 }
 const AGENT_CHIPS = ['Dinner for 4 in Le Marais on Wednesday around 8pm, under $35 each', 'Hotel in Montmartre under $120 a night', 'Lunch near the Louvre under $25', 'A cheap hotel for all of us near Gare du Nord'];
-function agentTab() {
-  if (S.premium) return agentHTML();
-  return `<div class="card perm"><h2 style="font-size:28px;letter-spacing:-.03em;margin-bottom:8px">The Roam agent is part of Roam+</h2><p style="color:var(--muted);margin-bottom:18px">It finds hotels and tables that fit your budget and your friends' taste, then asks your group before booking. Roam+ is $9.99 a month.</p><button class="btn" data-act="plus-open">See Roam+</button></div>`;
-}
+function agentTab() { return agentHTML(); }
 function agentHTML() {
   return `<div class="agentwrap"><section>
     <div class="demo-note">Demo: listings and availability are samples, and no real bookings are made or charged.</div>
@@ -2193,35 +2189,8 @@ function agentSend(q) {
   S.agent.msgs.push({ id: uid(), role: 'user', text: q }); S.agent.busy = true; renderAgent();
   setTimeout(() => { S.agent.msgs.push(agentReply(q)); S.agent.busy = false; renderAgent(); }, 900);
 }
-function premiumPage() {
-  if (S.premium) return `<div class="wrap agentpage"><div class="rowhead"><div><h1 class="feedh">Roam agent</h1><p class="hint" style="margin-top:6px">Ask for a hotel or a table. Your group votes before anything is booked.</p></div>
-    <div><span class="status st-approved">Roam+ is on (demo)</span> <button class="link" data-act="agent-lock" style="margin-left:8px">Turn off demo</button></div></div>${agentHTML()}</div>`;
-  const tick = '<li>Finds hotels and restaurant tables that fit your trip\'s budget and dates</li><li>Ranks places your friends rated first</li><li>Asks your group to vote before booking anything</li><li>Adds approved bookings to your shared itinerary</li>';
-  return `<div class="wrap"><section class="plusHero">
-    <div><h1>Let Roam book it.</h1>
-      <p class="lede2">Tell the Roam agent what your group needs. It finds hotels and tables that fit your budget and your friends' taste, then asks the group before anything is booked.</p>
-      <div class="plancard"><div class="price">$9.99<span> per month</span></div><b class="pname">Roam+</b><ul class="tick" style="margin:14px 0 18px">${tick}</ul>
-        <button class="btn" data-act="plus-start" style="width:100%">Start Roam+</button>
-        <p class="hint" style="margin-top:12px">Prototype: the checkout is a demo, bookings are simulated, and no card is charged.</p></div></div>
-    <div class="preview" aria-label="Example conversation with the Roam agent">
-      <div class="am user"><div class="abub">Dinner for 4 in Le Marais on Wednesday around 8pm, under $35 each</div></div>
-      <div class="am"><span class="av big" style="background:var(--blue);color:var(--blue-ink)">R</span><div class="abody"><div class="abub">Here are 3 options for 4 on Wed, Mar 24 around 8 pm, under $35 each in Le Marais.</div>
-        <div class="aopts"><div class="aopt"><div class="aoh"><b>Table Vosges</b><span class="hint">Le Marais, Wine bar</span></div><p>$29 per person.</p><div class="slots"><span class="chip">7:30 pm</span><span class="chip">9:00 pm</span></div></div></div></div></div>
-      <div class="am"><span class="av big" style="background:var(--blue);color:var(--blue-ink)">R</span><div class="abody"><div class="abub">I've sent it to your group. Nothing is booked until 3 of 4 say yes.</div></div></div></div></section>
-    <section class="plusSteps"><h2>How booking works</h2><ol class="steps">
-      <li><b>Ask</b><span>Say what you need, like a table for four or a hotel under a budget.</span></li>
-      <li><b>Compare</b><span>The agent shows options with prices and times, and puts your friends' favorites first.</span></li>
-      <li><b>Approve and book</b><span>Your group votes. When enough friends say yes, the booking is confirmed and added to the trip.</span></li></ol></section>
-    <section class="plusCompare"><h2>Free and Roam+</h2><table class="cmp"><thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">Roam+</th></tr></thead><tbody>
-      <tr><th scope="row">Feed, map and saved places</th><td>Included</td><td>Included</td></tr>
-      <tr><th scope="row">Shared itineraries and group votes</th><td>Included</td><td>Included</td></tr>
-      <tr><th scope="row">AI itinerary builder</th><td>Included</td><td>Included</td></tr>
-      <tr><th scope="row">Roam agent that finds hotels and tables</th><td>Not included</td><td>Included</td></tr>
-      <tr><th scope="row">Bookings after your group approves</th><td>Not included</td><td>Included</td></tr></tbody></table></section>
-    <section class="plusFaq"><h2>Questions</h2>
-      <details><summary>Does the agent book without asking?</summary><p>No. Every booking goes to your group for a vote first. Nothing is booked or charged until enough friends say yes.</p></details>
-      <details><summary>What can it book?</summary><p>Hotels and restaurant tables. More kinds of bookings can come later.</p></details>
-      <details><summary>Is this real yet?</summary><p>Not yet. In this prototype the listings are samples, the checkout is a demo, and no payment is taken.</p></details></section></div>`;
+function agentPage() {
+  return `<div class="wrap agentpage"><div class="rowhead"><div><h1 class="feedh">Roam agent</h1><p class="hint" style="margin-top:6px">Ask for a hotel or a table. Your group votes before anything is booked.</p></div></div>${agentHTML()}</div>`;
 }
 /* ---------- events ---------- */
 function detect(u) {
@@ -2354,10 +2323,6 @@ Object.assign(ACT, {
 document.addEventListener('input', e => { if (e.target.id === 'feedq') { S.feedQ = e.target.value; S.feedN = 8; renderFeed(); } });
 document.addEventListener('change', e => { if (e.target.id === 'feedsort') { S.feedSort = e.target.value; S.feedN = 8; renderFeed(); } });
 Object.assign(ACT, {
-  'plus-start': () => { S.modal = { type: 'checkout' }; render(); },
-  'plus-confirm': () => { S.premium = true; S.modal = null; S.homeTab = 'premium'; S.view = 'home'; render(true); toast('Roam+ is on for this demo.'); },
-  'agent-lock': () => { S.premium = false; render(true); },
-  'plus-open': () => { S.view = 'home'; S.homeTab = 'premium'; render(true); },
   'agent-ask': b => agentSend(b.dataset.q),
   'agent-votes': () => { S.view = 'trip'; S.tab = 'plan'; render(true); },
   'agent-book': b => {

@@ -34,7 +34,7 @@ Check it: `python3 tools/smoke_test.py` (needs `pip install playwright` and `pla
 | Map, pins, routes | Real map (Leaflet + tiles). Place coordinates are hand-collected for 28 places |
 | Photos | Fetched from Wikipedia at runtime, colored card fallback. User uploads work in the browser only |
 | AI itinerary | Calls the Anthropic API straight from the browser. **Only works inside Claude artifacts.** Falls back to a starter Paris plan. Must move to a server |
-| Roam+ ($9.99/month) and booking agent | Demo checkout, scripted agent, sample hotels and restaurants. No money, no real bookings |
+| Booking agent (free for everyone) | Demo checkout, scripted agent, sample hotels and restaurants. No money, no real bookings |
 | WhatsApp / iMessage | Not integrated. See `docs/RESEARCH.md` |
 | App stores | Not done. PWA only |
 
