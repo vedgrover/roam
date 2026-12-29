@@ -757,7 +757,7 @@ button{cursor:pointer}
 .field{display:grid;gap:6px;margin-bottom:16px}
 .field label,.lab{font-weight:600;font-size:14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-input[type=text],input[type=email],input[type=search],input[type=url],input[type=date],input[type=number],input[type=time],select,textarea{
+input[type=text],input[type=email],input[type=password],input[type=search],input[type=url],input[type=date],input[type=number],input[type=time],select,textarea{
   width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;min-height:44px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:transparent}
 textarea{min-height:84px;resize:vertical}
@@ -1178,6 +1178,7 @@ body{-webkit-tap-highlight-color:transparent}
 <div id="root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="vendor/supabase.js"></script>
 <script>
 /* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1194,7 +1195,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let _n = 0; const uid = () => 'x' + (++_n) + Math.random().toString(36).slice(2, 6);
 
 /* ---------- dates ---------- */
-const APP_VERSION = '5 (Dec 23)';
+const APP_VERSION = '6 (Dec 29)';
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -1647,18 +1648,30 @@ function modal() {
     <p class="err" id="add-err" role="alert"></p>
     <div class="acts"><button class="btn ghost small" data-act="close">Cancel</button><button class="btn small" data-act="prop-custom">Propose</button></div>`;
   }
-  if (m.type === 'signup') body = `<h3>Create your Roam account</h3><p class="hint" style="margin:0 0 16px"><b>Demo:</b> nothing is saved or sent anywhere, and there is no password. It resets when you close the app.</p>
+  if (m.type === 'signup') body = `<h3>Create your Roam account</h3>
     <form data-form="signup" novalidate>
     <div class="field"><label for="su-n">Full name</label><input type="text" id="su-n" name="name" autocomplete="name" placeholder="Alex Rivera"></div>
-    <div class="field"><label for="su-e">Email</label><input type="email" id="su-e" name="email" autocomplete="email" placeholder="you@uchicago.edu"></div>
-    <div class="field"><label for="su-h">Username (optional)</label><input type="text" id="su-h" name="handle" autocomplete="off" placeholder="@alex"></div>
-    <div class="field"><label for="su-s">School</label><select id="su-s" name="school"><option>University of Chicago</option><option>Another university</option><option>Not a student</option></select></div>
+    <div class="field"><label for="su-e">Email</label><input type="email" id="su-e" name="email" autocomplete="email" placeholder="you@example.com"></div>
+    <div class="field"><label for="su-p">Password (8 or more characters)</label><input type="password" id="su-p" name="password" autocomplete="new-password"></div>
+    <div class="field"><label for="su-h">Username (optional)</label><input type="text" id="su-h" name="handle" autocomplete="off" placeholder="alex, 3 to 24 letters, numbers or _"></div>
+    <div class="field"><label for="su-s">School (optional)</label><input type="text" id="su-s" name="school" autocomplete="off" placeholder="University of Chicago"></div>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px;font-size:14px"><input type="checkbox" name="age" style="margin-top:3px"><span>I am 13 or older.</span></label>
     <p class="err" id="su-err" role="alert"></p>
-    <div class="acts"><button class="btn ghost small" type="button" data-act="close">Cancel</button><button class="btn small" type="submit">Create account</button></div></form>`;
+    <div class="acts"><button class="btn ghost small" type="button" data-act="close">Cancel</button><button class="btn small" type="submit">Create account</button></div></form>
+    <p class="hint" style="margin-top:14px">Already have an account? <button class="link" data-act="login">Log in</button></p>`;
+  if (m.type === 'login') body = `<h3>Log in to Roam</h3>
+    <form data-form="login" novalidate>
+    <div class="field"><label for="li-e">Email</label><input type="email" id="li-e" name="email" autocomplete="email"></div>
+    <div class="field"><label for="li-p">Password</label><input type="password" id="li-p" name="password" autocomplete="current-password"></div>
+    <p class="err" id="li-err" role="alert"></p>
+    <div class="acts"><button class="btn ghost small" type="button" data-act="close">Cancel</button><button class="btn small" type="submit">Log in</button></div></form>
+    <p class="hint" style="margin-top:14px"><button class="link" data-act="forgot">Forgot password?</button> &nbsp; New here? <button class="link" data-act="signup">Sign up</button></p>`;
+  if (m.type === 'checkemail') body = `<h3>Check your email</h3><p>We sent a confirmation link to <b>${esc(m.email)}</b>. Open it on this device to finish creating your account.</p><p class="hint">It can take a minute. Look in spam if you don't see it.</p><div class="acts"><button class="btn small" data-act="close">OK</button></div>`;
+  if (m.type === 'newpass') body = `<h3>Choose a new password</h3><form data-form="newpass" novalidate><div class="field"><label for="np-p">New password (8 or more characters)</label><input type="password" id="np-p" name="password" autocomplete="new-password"></div><p class="err" id="np-err" role="alert"></p><div class="acts"><button class="btn small" type="submit">Save password</button></div></form>`;
   if (m.type === 'account' && S.user) { const u = S.user; body = `<h3>${m.fresh ? `Welcome to Roam, ${esc(u.name.split(' ')[0])}` : esc(u.name)}</h3>
-    <p class="hint" style="margin:0 0 14px"><b>Demo account.</b> Nothing is saved or sent, and it resets when you close the app.</p>
     <div class="frow" style="border-top:0">${av({ name: u.name, color: '#E58A6C' }, true)}<div><b>${esc(u.name)}</b><span class="hint">${esc(u.email)}${u.handle ? ', ' + esc(u.handle) : ''}</span></div><span></span></div>
-    <p class="hint">${esc(u.school)}</p>
+    ${u.school ? `<p class="hint">${esc(u.school)}</p>` : ''}
+    <p class="hint">Your account is real. The feed, map and trips are still samples for now.</p>
     <div class="acts"><button class="btn ghost small" data-act="signout">Sign out</button><button class="btn small" data-act="find-friends">Add friends</button></div>`; }
   return `<div class="modal-bg" data-act="bg"><div class="modal" role="dialog" aria-modal="true" aria-label="Dialog">${body}</div></div>`;
 }
@@ -2334,7 +2347,8 @@ function friendResultsHTML() {
   return `<p class="hint" style="margin-top:12px">You're following everyone in the demo. Invite someone new below.</p>`;
 }
 function friendsPage() {
-  return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>
+  if (S.user && S.user.real) return realFriendsPage();
+  return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>${S.user ? '' : '<div class="demo-note" style="margin:10px 0">Sign up to add real friends. <button class="link" data-act="signup">Sign up</button></div>'}
   <p class="hint" style="margin:6px 0 18px">Follow friends to see their places in your feed and on your map. <b>Demo:</b> these are sample people, and invites aren't sent to anyone yet.</p>
   <div class="card" style="margin-bottom:16px"><h3>Find friends</h3>
     <label class="sr" for="fq">Search by name or username</label>
@@ -2345,6 +2359,92 @@ function friendsPage() {
     ${S.invited.map(n => `<div class="frow"><span class="av big avdash">${esc(n[0].toUpperCase())}</span><div><b>${esc(n)}</b><span class="hint">Invited (demo). Nothing was sent.</span></div><span class="hint">Pending</span></div>`).join('')}
     <p style="margin-top:12px"><button class="btn ghost small" data-act="copy-link">Copy link to this demo</button></p></div>
   <div class="card"><h3>Your friends (${S.circle.length})</h3>${S.circle.map(id => friendRowHTML(id, false)).join('')}</div></div>`;
+}
+
+/* ---------- Real accounts and friends (Supabase) ---------- */
+const SB_URL = 'https://pawwxhdgurquxwtycpsr.supabase.co', SB_KEY = 'sb_publishable_-Wkcq7aC180gUgsddEjqNA_Wc3ZwqFP'; /* publishable key: safe in the browser, protected by database rules */
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+const fromEmailLink = /access_token|[?&]code=|type=signup/.test(location.hash + location.search);
+S.real = { friends: null, found: undefined, err: '' };
+const sbErr = e => !e ? '' : /fetch|network|failed/i.test(e.message || '') ? "Can't reach Roam's server. Check your connection and try again." : (e.message || 'Something went wrong.');
+async function loadProfile(user) {
+  const { data } = await sb.from('profiles').select('name,handle,school').eq('id', user.id).maybeSingle();
+  const meta = user.user_metadata || {};
+  S.user = { id: user.id, email: user.email, name: (data && data.name) || meta.name || (user.email || 'You').split('@')[0], handle: data && data.handle ? '@' + data.handle : '', school: (data && data.school) || '', real: true };
+}
+async function loadFriends() {
+  if (!sb || !S.user || !S.user.real) return;
+  const { data, error } = await sb.rpc('my_friendships');
+  S.real.friends = error ? [] : data; S.real.err = error ? sbErr(error) : '';
+  if (S.view === 'home' && S.homeTab === 'friends') render();
+}
+if (sb) sb.auth.onAuthStateChange((ev, session) => {
+  setTimeout(async () => {
+    const before = S.user && S.user.id;
+    if (ev === 'PASSWORD_RECOVERY') { S.modal = { type: 'newpass' }; }
+    if (session && session.user) { await loadProfile(session.user); await loadFriends(); }
+    else { S.user = null; S.real.friends = null; }
+    if ((S.user && S.user.id) !== before || ev === 'PASSWORD_RECOVERY') {
+      if (S.user && ev === 'SIGNED_IN' && fromEmailLink && !S.modal) { S.modal = { type: 'account', fresh: true }; history.replaceState(null, '', location.pathname); }
+      else if (S.user && S.modal && (S.modal.type === 'login' || S.modal.type === 'signup')) { S.modal = null; toast('Signed in.'); }
+      render();
+    }
+  }, 0);
+});
+async function doSignup(form, d) {
+  const err = document.getElementById('su-err'), name = (d.name || '').trim(), email = (d.email || '').trim(), h = (d.handle || '').trim().replace(/^@/, '');
+  if (!name) { err.textContent = 'Enter your name.'; return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Enter a valid email.'; return; }
+  if ((d.password || '').length < 8) { err.textContent = 'Use a password with 8 or more characters.'; return; }
+  if (h && !/^[A-Za-z0-9_]{3,24}$/.test(h)) { err.textContent = 'Usernames are 3 to 24 letters, numbers or underscores.'; return; }
+  if (d.age !== 'on') { err.textContent = 'You need to be 13 or older to sign up.'; return; }
+  if (!sb) { err.textContent = 'Sign-up needs an internet connection.'; return; }
+  const btn = form.querySelector('[type=submit]'); btn.disabled = true; err.textContent = '';
+  try {
+    const { data, error } = await sb.auth.signUp({ email, password: d.password, options: { emailRedirectTo: location.origin + location.pathname, data: { name, handle: h, school: (d.school || '').trim(), confirmed_13_plus: true } } });
+    if (error) { err.textContent = sbErr(error); return; }
+    if (!data.session) { S.modal = { type: 'checkemail', email }; render(); }
+  } catch (x) { err.textContent = sbErr(x); } finally { btn.disabled = false; }
+}
+async function doLogin(form, d) {
+  const err = document.getElementById('li-err'); if (!sb) { err.textContent = 'Logging in needs an internet connection.'; return; }
+  if (!d.email || !d.password) { err.textContent = 'Enter your email and password.'; return; }
+  const btn = form.querySelector('[type=submit]'); btn.disabled = true; err.textContent = '';
+  try { const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password }); if (error) err.textContent = sbErr(error); } catch (x) { err.textContent = sbErr(x); } finally { btn.disabled = false; }
+}
+async function doNewPass(form, d) {
+  const err = document.getElementById('np-err'); if ((d.password || '').length < 8) { err.textContent = 'Use a password with 8 or more characters.'; return; }
+  const { error } = await sb.auth.updateUser({ password: d.password }); if (error) { err.textContent = sbErr(error); return; }
+  S.modal = null; render(); toast('Password updated.');
+}
+document.addEventListener('submit', e => {
+  const form = e.target, kind = form.dataset.form; if (!['signup', 'login', 'newpass', 'find-user'].includes(kind)) return;
+  e.preventDefault(); const d = Object.fromEntries(new FormData(form));
+  if (kind === 'signup') doSignup(form, d); else if (kind === 'login') doLogin(form, d); else if (kind === 'newpass') doNewPass(form, d); else findUser(d);
+});
+async function findUser(d) {
+  const h = (d.handle || '').trim().replace(/^@/, '').toLowerCase(), box = document.getElementById('rfound'); if (!h || !box) return;
+  box.innerHTML = '<p class="hint">Searching...</p>';
+  const { data, error } = await sb.rpc('find_user', { p_handle: h });
+  if (error) { box.innerHTML = `<p class="err">${esc(sbErr(error))}</p>`; return; }
+  const row = data && data[0]; S.real.found = row || null;
+  const known = row && (S.real.friends || []).find(f => f.other_id === row.id);
+  box.innerHTML = !row ? `<p class="hint" style="margin-top:10px">No one has the username @${esc(h)}. Check the spelling, or copy the link below and send it so they can sign up.</p>`
+    : `<div class="frow">${av({ name: row.name, color: '#C9A7C7' }, true)}<div><b>${esc(row.name)}</b> <span class="hint">@${esc(row.handle)}</span></div>${known ? `<span class="hint">${known.status === 'accepted' ? 'Friends' : 'Requested'}</span>` : `<button class="btn small" data-act="rf-send" data-id="${row.id}">Send request</button>`}</div>`;
+}
+const rfRow = (f, btns) => `<div class="frow">${av({ name: f.name, color: '#E9958C' }, true)}<div><b>${esc(f.name)}</b> <span class="hint">@${esc(f.handle)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}</div></div>`;
+function realFriendsPage() {
+  const L = S.real.friends, acc = (L || []).filter(f => f.status === 'accepted'), inc = (L || []).filter(f => f.status === 'pending' && f.direction === 'incoming'), out = (L || []).filter(f => f.status === 'pending' && f.direction === 'outgoing');
+  return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>
+  <p class="hint" style="margin:6px 0 18px">These are real people. Find a friend by their exact username and send a request. Their places will show in your feed once posting is built. The feed itself still shows samples.</p>
+  ${S.real.err ? `<p class="err">${esc(S.real.err)}</p>` : ''}
+  <div class="card" style="margin-bottom:16px"><h3>Add a friend</h3>
+    <form data-form="find-user"><div class="inline-form"><div><label class="sr" for="fu">Their username</label><input type="text" id="fu" name="handle" placeholder="Their exact username, like @alex" autocomplete="off"></div><button class="btn small" type="submit">Find</button></div></form>
+    <div id="rfound"></div>
+    <p class="hint" style="margin-top:12px">Your username is <b>${esc(S.user.handle || 'not set')}</b>. Not on Roam yet? <button class="link" data-act="copy-link">Copy the link</button> and send it to them.</p></div>
+  ${inc.length ? `<div class="card" style="margin-bottom:16px"><h3>Requests for you (${inc.length})</h3>${inc.map(f => rfRow(f, `<button class="btn small" data-act="rf-accept" data-id="${f.friendship_id}">Accept</button><button class="btn ghost small" data-act="rf-remove" data-id="${f.friendship_id}" data-c="Decline this request?">Decline</button>`)).join('')}</div>` : ''}
+  ${out.length ? `<div class="card" style="margin-bottom:16px"><h3>Waiting for an answer</h3>${out.map(f => rfRow(f, `<button class="btn ghost small" data-act="rf-remove" data-id="${f.friendship_id}" data-c="Cancel this request?">Cancel</button>`)).join('')}</div>` : ''}
+  <div class="card"><h3>Your friends (${acc.length})</h3>${L === null ? '<p class="hint">Loading...</p>' : acc.length ? acc.map(f => rfRow(f, `<button class="btn ghost small" data-act="rf-report" data-u="${f.other_id}">Report</button><button class="btn ghost small" data-act="rf-block" data-id="${f.friendship_id}" data-u="${f.other_id}">Block</button><button class="btn ghost small" data-act="rf-remove" data-id="${f.friendship_id}" data-c="Remove ${esc(f.name)} as a friend?">Remove</button>`)).join('') : '<p class="hint">No friends yet. Send a request above.</p>'}</div></div>`;
 }
 /* ---------- events ---------- */
 function detect(u) {
@@ -2440,13 +2540,6 @@ document.addEventListener('submit', e => {
     const who = (d.who || '').trim(); if (!who) { document.getElementById('finv-err').textContent = 'Enter a name, email or @username to invite.'; return; }
     S.invited.push(who); S.feedExtra.unshift({ t: 'follow', text: `You invited ${who} to Roam.` }); render(); toast(`Invite saved for ${who} (demo). Nothing was sent.`);
   }
-  if (kind === 'signup') {
-    const name = (d.name || '').trim(), email = (d.email || '').trim(), err = document.getElementById('su-err');
-    if (!name) { err.textContent = 'Enter your name.'; return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Enter a valid email, like you@uchicago.edu.'; return; }
-    const h = (d.handle || '').trim().replace(/^@?/, '@'); S.user = { name, email, school: d.school, handle: h.length > 1 ? h : '' };
-    S.modal = { type: 'account', fresh: true }; render();
-  }
   if (kind === 'ask') {
     const q = (d.q || '').trim(); if (!q) { document.getElementById('ask-err').textContent = 'Write a question so your circle knows what to answer.'; return; }
     const city = form.dataset.c, names = [...new Set(circleVisits(city).map(v => v.f.name))];
@@ -2492,7 +2585,30 @@ Object.assign(ACT, {
   'agent-votes': () => { S.view = 'trip'; S.tab = 'plan'; render(true); },
   signup: () => { S.modal = { type: 'signup' }; render(); },
   account: () => { S.modal = { type: 'account' }; render(); },
-  signout: () => { S.user = null; S.modal = null; render(); toast('Signed out of the demo account.'); },
+  login: () => { S.modal = { type: 'login' }; render(); },
+  forgot: async () => {
+    const em = (document.getElementById('li-e') || {}).value, err = document.getElementById('li-err'); if (!sb) return;
+    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.trim())) { err.textContent = 'Type your email above first, then tap Forgot password.'; return; }
+    const { error } = await sb.auth.resetPasswordForEmail(em.trim(), { redirectTo: location.origin + location.pathname });
+    if (error) err.textContent = sbErr(error); else { err.style.color = 'var(--ink)'; err.textContent = 'If that email has an account, a reset link is on its way.'; }
+  },
+  signout: async () => { if (sb) await sb.auth.signOut(); S.user = null; S.real.friends = null; S.modal = null; render(); toast('Signed out.'); },
+  'rf-send': async b => {
+    const { error } = await sb.from('friendships').insert({ requester: S.user.id, addressee: b.dataset.id });
+    if (error) { toast(error.code === '23505' ? 'You already have a request or friendship with them.' : sbErr(error)); return; }
+    toast('Request sent.'); await loadFriends(); const box = document.getElementById('rfound'); if (box) box.innerHTML = '';
+  },
+  'rf-accept': async b => { const { error } = await sb.from('friendships').update({ status: 'accepted' }).eq('id', b.dataset.id); if (error) return toast(sbErr(error)); toast('You are now friends.'); loadFriends(); },
+  'rf-remove': async b => { if (!confirm(b.dataset.c || 'Remove?')) return; const { error } = await sb.from('friendships').delete().eq('id', b.dataset.id); if (error) return toast(sbErr(error)); loadFriends(); },
+  'rf-block': async b => {
+    if (!confirm('Block this person? They will not be able to find you or send requests.')) return;
+    await sb.from('friendships').delete().eq('id', b.dataset.id);
+    const { error } = await sb.from('blocks').insert({ blocker: S.user.id, blocked: b.dataset.u }); if (error) return toast(sbErr(error)); toast('Blocked.'); loadFriends();
+  },
+  'rf-report': async b => {
+    const reason = (prompt('What happened? Your report goes to the Roam team.') || '').trim(); if (!reason) return;
+    const { error } = await sb.from('reports').insert({ reporter: S.user.id, reported: b.dataset.u, reason: reason.slice(0, 500) }); toast(error ? sbErr(error) : 'Thanks. We will look at it.');
+  },
   'find-friends': () => { S.modal = null; S.view = 'home'; S.homeTab = 'friends'; render(true); },
   'friend-follow': b => {
     const id = b.dataset.id, f = FR[id]; if (!f || S.circle.includes(id)) return;
