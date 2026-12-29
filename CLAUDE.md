@@ -10,7 +10,7 @@ Ved Grover, a UChicago co-founder of Roam. Working style:
 - Works iteratively and gives direct corrections. Does not want long explanations.
 - Asks pointed yes/no feasibility questions before committing to a direction. Answer those honestly first.
 - Expects you to test your own work (headless browser, screenshots, phone width) before saying it's done.
-- Get approval before adding paid services, dependencies or big structural changes.
+- Don't stop mid-build to ask for approval on routine choices. Make the call, say what you chose, and keep going. Only ask first for large decisions: new paid services, big structural changes, anything that holds real user data or is hard to undo, and product or money decisions that are Ved's to make.
 
 ## Current state (December 2026)
 A working prototype in `prototype/`: a single-file web app (vanilla JavaScript, no build step) that is also an installable PWA. **Everything is sample data held in memory.** No accounts, no database, no real bookings or payments. See `docs/CODE-MAP.md`.
