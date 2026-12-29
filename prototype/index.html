@@ -1195,7 +1195,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let _n = 0; const uid = () => 'x' + (++_n) + Math.random().toString(36).slice(2, 6);
 
 /* ---------- dates ---------- */
-const APP_VERSION = '7 (Dec 29)';
+const APP_VERSION = '8 (Dec 29)';
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -1418,7 +1418,7 @@ async function submitTrip(f) {
 /* ---------- views ---------- */
 function nav(inApp) {
   return `<div class="nav"><button class="logo" data-act="home" aria-label="Roam home"><svg class="wordmark" role="img" aria-label="Roam"><use href="#roam-logo"/></svg></button>
-  <div class="nav-r"><button class="btn ghost small" id="installbtn" data-act="install" hidden>Install app</button>${inApp ? `<button class="btn ghost small" data-act="to-map">Map</button><button class="btn ghost small" data-act="new">New trip</button>` : `<button class="btn ghost small hide-sm" data-act="demo">Demo trip</button>${S.user ? `<button class="btn ghost small" data-act="account" aria-label="Your account">${av({ name: S.user.name, color: '#E58A6C' })} ${esc(S.user.name.split(' ')[0])}</button>` : `<button class="btn ghost small" data-act="signup">Sign up</button>`}<button class="btn small" data-act="new">Plan a trip</button>`}</div></div>`;
+  <div class="nav-r"><button class="btn ghost small" id="installbtn" data-act="install" hidden>Install app</button>${inApp ? `<button class="btn ghost small" data-act="to-map">Map</button><button class="btn ghost small" data-act="new">New trip</button>` : `${DEV ? `<button class="btn ghost small hide-sm" data-act="demo">Demo trip</button>` : ''}${S.user ? `<button class="btn ghost small" data-act="account" aria-label="Your account">${av({ name: S.user.name, color: '#E58A6C' })} ${esc(S.user.name.split(' ')[0])}</button>` : `<button class="btn ghost small" data-act="signup">Sign up</button>`}<button class="btn small" data-act="new">Plan a trip</button>`}</div></div>`;
 }
 function home() {
   const tab = S.homeTab, tabs = [['feed', 'Feed'], ['map', 'Map'], ['friends', 'Friends'], ['agent', 'Agent'], ['about', 'About']];
@@ -1485,7 +1485,7 @@ function newTrip() {
     <div class="grid2"><div class="field"><label for="f-b">Budget per person ($)</label><input type="number" id="f-b" name="budget" min="0" step="10" value="400"><span class="hint">Food and activities. Not flights or hotel.</span></div>
     <div class="field"><label for="f-h">Where you're staying</label><input type="text" id="f-h" name="hotel" placeholder="Neighborhood or hotel (optional)"></div></div>
     <div class="field"><span class="lab" id="int-l">Interests</span><div class="chips" role="group" aria-labelledby="int-l">${INTERESTS.map(i => `<button type="button" class="chipbtn" aria-pressed="false" data-act="chip">${i}</button>`).join('')}</div></div>
-    <div class="field"><label for="f-f">Friends on this trip</label><input type="text" id="f-f" name="friends" placeholder="Maya, Jonah, Priya" value="${esc(PF.friends || '')}"><span class="hint">Separate first names with commas. You can switch between them to test voting.</span></div>
+    <div class="field"><label for="f-f">Friends on this trip</label><input type="text" id="f-f" name="friends" placeholder="Names, separated by commas" value="${esc(PF.friends || '')}"><span class="hint">Separate first names with commas. You can switch between them to test voting.</span></div>
     <p class="err" id="form-err" role="alert"></p>
     <button class="btn" type="submit">Build itinerary</button>
   </form></div></div>`;
@@ -1713,33 +1713,13 @@ const CITIES = [
 ].map(([id, name, country, lat, lon]) => ({ id, name, country, lat, lon, x: mxp(lon), y: myp(lat) }));
 const CITY = Object.fromEntries(CITIES.map(c => [c.id, c]));
 const HOME = 'chicago';
-const FR = {
-  maya: { id: 'maya', name: 'Maya', handle: '@maya', color: '#E9958C', visits: [
-    ['paris', "L'As du Fallafel", 5, 'Worth the line. Go around 2pm.'], ['lisbon', 'Pastéis de Belém', 5, 'Go before 9am to skip the line.'],
-    ['tokyo', 'Shimokitazawa thrift stores', 4, 'Plan a full afternoon.'], ['palma', 'Caló des Moro', 5, 'Hidden beach. Get there early.'],
-    ['nyc', 'Russ & Daughters', 4, 'Bagel and lox. Worth the trip downtown.']] },
-  jonah: { id: 'jonah', name: 'Jonah', handle: '@jonah', color: '#A9C7A0', visits: [
-    ['paris', 'Breizh Café', 5, 'Get the salted caramel crêpe.'], ['barcelona', 'Bunkers del Carmel', 5, 'Sunset view. Bring snacks.'],
-    ['rome', 'Dinner in Trastevere', 4, 'Walk off the main square for better prices.'], ['reykjavik', 'Sky Lagoon', 4, 'Book the sunset slot.']] },
-  priya: { id: 'priya', name: 'Priya', handle: '@priya', color: '#EDB95C', visits: [
-    ['paris', 'Du Pain et des Idées', 5, 'Escargot pastry before 10am.'], ['istanbul', 'Bosphorus ferry ride', 5, 'Cheap, and the best view in the city.'],
-    ['marrakech', 'Jardin Majorelle', 4, 'Buy tickets online ahead.'], ['bangkok', 'Chatuchak Weekend Market', 4, 'Go early. It gets hot.'], ['london', 'Borough Market', 4, 'Come hungry. Skip breakfast.']] },
-  mira: { id: 'mira', name: 'Mira', handle: '@mira', color: '#C9A7C7', visits: [
-    ['capetown', 'Table Mountain at sunrise', 5, 'Start before dawn and bring a layer.'], ['sydney', 'Bondi to Coogee coastal walk', 5, 'About two hours. Bring water.'],
-    ['seoul', 'Gwangjang Market', 5, 'Try the mung bean pancakes.'], ['kyoto', 'Fushimi Inari at dawn', 5, 'Empty paths before 7am.'],
-    ['paris', "Musée d'Orsay", 5, 'Open late on Thursdays.'], ['bali', 'Ubud rice terraces', 4, 'Go early, before the crowds.']] },
-  dev: { id: 'dev', name: 'Dev', handle: '@dev', color: '#F4B28A', visits: [
-    ['amsterdam', 'Vondelpark and Foodhallen', 4, 'An easy afternoon.'], ['prague', 'Letná Park beer garden', 5, 'Great view over the river.'],
-    ['budapest', 'Széchenyi thermal baths', 5, 'Go in the evening.'], ['athens', 'Acropolis at opening time', 5, 'Beat the heat and the crowds.']] },
-  sofia: { id: 'sofia', name: 'Sofia', handle: '@sofia', color: '#8FB5B0', visits: [
-    ['mexico', 'Mercado de Coyoacán', 5, 'Tostadas for lunch.'], ['buenosaires', 'San Telmo Sunday market', 4, 'Go hungry.'],
-    ['rio', 'Arpoador at sunset', 5, 'People clap when the sun goes down.'], ['lima', 'Barranco neighborhood', 5, 'Walk to the cliffs at dusk.']] },
-};
+const FR = {}; /* real friends come from the database; there are no sample people */
 Object.assign(S, {
-  circle: ['maya', 'jonah', 'priya', 'mira'], suggest: ['dev', 'sofia'], invited: [], wish: new Set(['tokyo', 'reykjavik']), tips: new Set(), feedExtra: [], prefill: null,
+  circle: [], suggest: [], invited: [], wish: new Set(), tips: new Set(), feedExtra: [], prefill: null,
   map: { cx: 0, cy: 0, w: 0, filter: 'all', sel: null, tab: 'circle', init: false, heroMin: false },
 });
 const M = S.map;
+const DEV = /[?&]dev=1\b/.test(location.search); /* developer-only switch that opens a built-in sample trip for testing. Not linked anywhere. */
 const avF = (f, big) => av({ name: f.name, color: f.color }, big);
 const circleVisits = cid => [...S.circle, 'you'].flatMap(fid => FR[fid].visits.filter(v => v[0] === cid).map(v => ({ f: FR[fid], place: v[1], rating: v[2], note: v[3] })));
 const citiesOf = fid => [...new Set(FR[fid].visits.map(v => v[0]))];
@@ -1825,7 +1805,7 @@ function fitCities(ids) {
 }
 function resetView() { if (LM) flyToLL([30, -22], Math.max(LM.getMinZoom(), 2.5)); }
 function pinInfo(c) {
-  const fr = [...new Set(circleVisits(c.id).map(v => v.f.id))], wish = S.wish.has(c.id), trip = c.id === 'paris';
+  const fr = [...new Set(circleVisits(c.id).map(v => v.f.id))], wish = S.wish.has(c.id), trip = DEV && c.id === 'paris';
   let match, n = 0, color = 'var(--ink)';
   if (M.filter === 'all') { n = fr.length; match = n > 0 || wish || trip; if (n === 1) color = FR[fr[0]].color; }
   else if (M.filter === 'wish') match = wish;
@@ -1894,15 +1874,10 @@ function renderChips() {
 }
 function sideTabs() { return `<div class="stabs" role="group" aria-label="Sidebar view"><button class="stab" data-act="mtab" data-t="circle" aria-pressed="${M.tab === 'circle'}">Circle</button><button class="stab" data-act="mtab" data-t="feed" aria-pressed="${M.tab === 'feed'}">Activity</button></div>`; }
 function circlePanel() {
-  const sug = S.suggest;
-  return `${sideTabs()}<h2 class="sh">Your travel circle</h2><p class="hint">${S.circle.length} friends. Their trips fill the map.</p>
-  <div class="tripbox"><div><b>Paris Spring Break</b><span>Mar 22 to 25 with Maya, Jonah and Priya</span></div><button class="btn small" data-act="open-trip">Open</button></div>
-  <h3>Friends</h3>
-  ${S.circle.map(id => { const f = FR[id], cs = citiesOf(id).length; return `<div class="frow">${avF(f, true)}<div><b>${esc(f.name)}</b><span class="hint">${f.visits.length} places in ${cs} ${cs > 1 ? 'cities' : 'city'}</span></div><button class="btn ghost small" data-act="filter" data-f="${id}" aria-pressed="${M.filter === id}">${M.filter === id ? 'Showing' : 'Show'}</button></div>`; }).join('')}
-  ${S.invited.map(n => `<div class="frow"><span class="av big avdash">${esc(n[0].toUpperCase())}</span><div><b>${esc(n)}</b><span class="hint">Invited. They appear on the map once they join.</span></div><span class="hint">Pending</span></div>`).join('')}
-  ${sug.length ? `<h3>People you may know</h3>${sug.map(id => { const f = FR[id], names = citiesOf(id).slice(0, 2).map(c => CITY[c].name).join(', '); return `<div class="frow">${avF(f, true)}<div><b>${esc(f.name)}</b><span class="hint">Been to ${esc(names)} and more</span></div><button class="btn small" data-act="follow" data-id="${id}">Follow</button></div>`; }).join('')}` : ''}
-  <h3>Invite a friend</h3>
-  <form data-form="invite"><div class="inline-form"><div><label class="sr" for="inv">Friend's name or handle</label><input type="text" id="inv" name="who" placeholder="Name or @handle" autocomplete="off"></div><button class="btn small" type="submit">Invite</button></div><p class="err" id="inv-err" role="alert" style="margin-top:6px"></p></form>`;
+  return `${sideTabs()}<h2 class="sh">Your travel circle</h2>
+  ${DEV ? `<div class="tripbox"><div><b>Paris Spring Break</b><span>Developer sample trip</span></div><button class="btn small" data-act="open-trip">Open</button></div>` : ''}
+  <div class="empty"><b>No friends' places yet</b>Add friends and their places will show up here. Sharing places on the map is coming next.</div>
+  <button class="btn small" data-act="find-friends" style="margin-top:12px">Add friends</button>`;
 }
 function feedItems() {
   const out = [];
@@ -1914,21 +1889,19 @@ function activityPanel() {
   const extra = S.feedExtra.map(x => x.t === 'ask'
     ? `<div class="fi">${av({ name: 'You', color: MC[0] }, true)}<div><p><b>You</b> asked your circle about <b>${esc(CITY[x.city].name)}</b></p><blockquote>${esc(x.q)}</blockquote><span class="ago">Just now${x.names.length ? `. ${esc(x.names.join(' and '))} ${x.names.length > 1 ? 'have' : 'has'} been there.` : ''}</span></div></div>`
     : `<div class="fi">${av({ name: 'You', color: MC[0] }, true)}<div><p>${esc(x.text)}</p><span class="ago">Just now</span></div></div>`).join('');
-  return `${sideTabs()}<h2 class="sh">Activity</h2><p class="hint">Sample activity from your circle.</p>${extra}
+  return `${sideTabs()}<h2 class="sh">Activity</h2><p class="hint">Activity from your friends will show up here.</p>${extra}
   ${feedItems().map(x => `<div class="fi">${avF(x.f, true)}<div><p><b>${esc(x.f.name)}</b> rated <b>${esc(x.place)}</b> in <button class="link" style="color:var(--blue);font-size:inherit" data-act="sel-city" data-c="${x.city}">${esc(CITY[x.city].name)}</button></p>${stars(x.rating)}<p class="why">${esc(x.note)}</p><span class="ago">${x.ago}</span></div></div>`).join('')}`;
 }
 function cityPanel() {
   const c = CITY[M.sel], vis = circleVisits(c.id), wish = S.wish.has(c.id), here = [...new Set(vis.map(v => v.f.id))];
   return `<button class="link" data-act="close-city">&larr; Back to your circle</button>
   <h2 class="sh">${esc(c.name)}</h2><p class="hint">${esc(c.country)}${c.id === HOME ? '. Your home base' : ''}</p>
-  ${c.id === 'paris' ? `<div class="tripbox"><div><b>Paris Spring Break</b><span>Mar 22 to 25, 4 people, 2 votes waiting</span></div><button class="btn small" data-act="open-trip">Open trip</button></div>` : ''}
+
   <div style="margin-top:12px"><button class="btn ghost small" data-act="wish" data-c="${c.id}" aria-pressed="${wish}">${wish ? 'On your wishlist' : 'Add to wishlist'}</button></div>
   <h3>${here.length ? `${here.length} ${here.length > 1 ? 'friends have' : 'friend has'} been here` : 'No friends have been here yet'}</h3>
   ${vis.length ? vis.map(v => { const k = `${v.f.id}|${c.id}|${v.place}`, on = S.tips.has(k), g = PLACE_GEO[v.place], hl = M.selPlace === k, gm = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.place + ', ' + c.name); return `<div class="tip${hl ? ' hl' : ''}"><div class="tiphead"><div>${avF(v.f)}<b>${esc(v.f.name)}</b></div>${stars(v.rating)}</div><b>${esc(v.place)}</b>${g && g[2] !== 'exact' ? `<span class="hint" style="display:block">${g[2] === 'area' ? 'The pin marks the neighborhood.' : 'The pin is approximate.'}</span>` : ''}<p class="why">${esc(v.note)}</p><div class="tipacts"><button class="btn ghost small" data-act="save-tip" data-k="${esc(k)}" aria-pressed="${on}">${on ? 'Saved for your trip' : 'Save tip'}</button>${g ? `<button class="btn ghost small" data-act="sel-place" data-k="${esc(k)}">Show on map</button>` : ''}<a class="btn ghost small" href="${gm}" target="_blank" rel="noopener noreferrer">Open in Maps</a></div></div>`; }).join('')
     : `<div class="empty"><b>Be the first</b>Add it to your wishlist or ask your circle below.</div>`}
-  <h3>Ask your circle</h3>
-  <form data-form="ask" data-c="${c.id}"><label class="sr" for="askq">Your question</label><textarea id="askq" name="q" placeholder="Where should we eat? How many days is enough?"></textarea><p class="err" id="ask-err" role="alert"></p><button class="btn small" type="submit">Post to circle</button></form>
-  <h3>Plan a trip to ${esc(c.name)}</h3><p class="hint" style="margin-bottom:8px">Pick who's coming. Tips you saved come along.</p>
+  <h3>Plan a trip to ${esc(c.name)}</h3><p class="hint" style="margin-bottom:8px">${S.circle.length ? "Pick who's coming. Tips you saved come along." : 'Tips you saved come along.'}</p>
   <div class="crew">${S.circle.map(id => `<label class="crewrow"><input type="checkbox" data-crew="${id}">${avF(FR[id])}<span>${esc(FR[id].name)}${here.includes(id) ? ' <span class="hint">has been here</span>' : ''}</span></label>`).join('')}</div>
   <button class="btn" data-act="plan-here" data-c="${c.id}">Start planning</button>`;
 }
@@ -2014,7 +1987,7 @@ function feedPostsHTML() {
   const shown = all.slice(0, S.feedN);
   const chips = [['all', 'Everyone', null], ...(S.user && S.user.real ? [['real', 'My Roam friends', '#C9A7C7']] : []), ...S.circle.map(id => [id, FR[id].name, FR[id].color]), ['saved', 'Saved tips', '#EDB95C'], ['wish', 'Wishlist', '#C9A7C7']];
   const empty = q ? `<div class="empty"><b>No posts for “${esc(S.feedQ.trim())}”</b>Try another city, place or friend.<div style="margin-top:12px"><button class="btn ghost small" data-act="feed-clear">Clear search</button></div></div>`
-    : `<div class="empty"><b>${F === 'saved' ? 'No saved tips yet' : F === 'wish' ? 'No wishlist posts yet' : 'Nothing here yet'}</b>${F === 'saved' ? 'Tap Save tip on a post and it shows up here.' : F === 'wish' ? 'Tap Want to go on a post to add its city to your wishlist.' : 'Posts from this friend will show up here.'}</div>`;
+    : `<div class="empty"><b>${F === 'saved' ? 'No saved tips yet' : F === 'wish' ? 'No wishlist posts yet' : 'Nothing here yet'}</b>${F === 'saved' ? 'Tap Save tip on a post and it shows up here.' : F === 'wish' ? 'Tap Want to go on a post to add its city to your wishlist.' : (S.user && S.user.real ? 'Add friends and share a place to get things started.' : 'Sign up and add friends to see their places here.')}</div>`;
   return `<div class="fchips" role="group" aria-label="Filter posts">${chips.map(([id, l, c]) => `<button class="fchip" data-act="feed-filter" data-f="${id}" aria-pressed="${F === id}"><i style="--c:${c || 'var(--soft)'}"></i>${esc(l)}</button>`).join('')}</div>
   ${q || F !== 'all' ? `<p class="hint resline">${all.length} ${all.length === 1 ? 'post' : 'posts'}${q ? ` matching “${esc(S.feedQ.trim())}”` : ''}${q ? ` <button class="link" data-act="feed-clear">Clear search</button>` : ''}</p>` : ''}
   ${shown.length ? shown.map(postHTML).join('') : empty}
@@ -2022,15 +1995,11 @@ function feedPostsHTML() {
 }
 function feedSideHTML() {
   const wl = [...S.wish].filter(id => CITY[id]);
-  return `<div class="tripbox" style="margin:0"><div><b>Paris Spring Break</b><span>Mar 22 to 25 with Maya, Jonah and Priya. 2 votes waiting.</span></div><button class="btn small" data-act="open-trip">Open</button></div>
-  <div class="card"><h3>Friends</h3><p class="hint" style="margin-bottom:10px">Follow friends to see their places here.</p><button class="btn small" data-act="find-friends" style="width:100%">Add friends</button></div>
+  return `${DEV ? `<div class="tripbox" style="margin:0"><div><b>Paris Spring Break</b><span>Developer sample trip</span></div><button class="btn small" data-act="open-trip">Open</button></div>` : ''}
+  <div class="card"><h3>Friends</h3><p class="hint" style="margin-bottom:10px">Add friends to see their places here.</p><button class="btn small" data-act="find-friends" style="width:100%">Add friends</button></div>
   <div class="card"><h3>Your wishlist</h3>
     ${wl.length ? wl.map(id => { const c = CITY[id], n = new Set(circleVisits(id).filter(v => v.f.id !== 'you').map(v => v.f.id)).size; return `<div class="wl"><div><b>${esc(c.name)}</b><span class="hint">${esc(c.country)}${n ? `, ${n} ${n > 1 ? 'friends have' : 'friend has'} been` : ''}</span></div><div class="wl-acts"><button class="btn ghost small" data-act="feed-city" data-c="${id}">Posts</button><button class="iconx" data-act="wish-remove" data-c="${id}" aria-label="Remove ${esc(c.name)} from your wishlist">&times;</button></div></div>`; }).join('') : `<p class="hint">Tap Want to go on a post to save its city here.</p>`}
-    ${wl.length ? `<p class="hint" style="margin-top:10px">Wishlist cities also get a star on the map.</p>` : ''}</div>
-  ${S.suggest.length ? `<div class="card"><h3>People you may know</h3>${S.suggest.map(id => { const f = FR[id], names = citiesOf(id).slice(0, 2).map(c => CITY[c].name).join(', '); return `<div class="frow">${avF(f, true)}<div><b>${esc(f.name)}</b><span class="hint">Been to ${esc(names)} and more</span></div><button class="btn small" data-act="follow" data-id="${id}">Follow</button></div>`; }).join('')}</div>` : ''}
-  <div class="card"><h3>Invite a friend</h3>
-  ${S.invited.map(n => `<div class="frow"><span class="av big avdash">${esc(n[0].toUpperCase())}</span><div><b>${esc(n)}</b><span class="hint">Invited. Pending.</span></div><span></span></div>`).join('')}
-  <form data-form="invite"><div class="inline-form"><div><label class="sr" for="inv">Friend's name or handle</label><input type="text" id="inv" name="who" placeholder="Name or @handle" autocomplete="off"></div><button class="btn small" type="submit">Invite</button></div><p class="err" id="inv-err" role="alert" style="margin-top:6px"></p></form></div>`;
+    ${wl.length ? `<p class="hint" style="margin-top:10px">Wishlist cities also get a star on the map.</p>` : ''}</div>`;
 }
 function renderFeed() {
   const a = root.querySelector('#feedposts'), b = root.querySelector('#feedside');
@@ -2040,16 +2009,16 @@ function renderFeed() {
 function feedPage() {
   const cities = [...CITIES].sort((a, b) => a.name.localeCompare(b.name));
   return `<div class="feedwrap"><section>
-    <h1 class="feedh">Recently from your friends</h1><p class="hint" style="margin-top:6px">${S.user && S.user.real ? 'Posts from your real Roam friends show first. The rest are samples.' : 'Sample posts from your circle. Sign up to post to real friends.'} Search a city to see everything shared there.</p>
+    <h1 class="feedh">Recently from your friends</h1><p class="hint" style="margin-top:6px">${S.user && S.user.real ? 'Places your friends share show up here.' : 'Sign up, add friends, and their places show up here.'} Search a city to see everything shared there.</p>
     <div class="feedtools"><div class="fsearch"><label class="sr" for="feedq">Search posts by city, place or friend</label><input type="search" id="feedq" list="citylist" placeholder="Search by city, place or friend" autocomplete="off" value="${esc(S.feedQ)}"><datalist id="citylist">${cities.map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist></div>
     <label class="sortsel"><span class="sr">Sort posts</span><select id="feedsort" aria-label="Sort posts"><option value="new"${S.feedSort === 'new' ? ' selected' : ''}>Newest first</option><option value="city"${S.feedSort === 'city' ? ' selected' : ''}>City A to Z</option><option value="rating"${S.feedSort === 'rating' ? ' selected' : ''}>Top rated</option></select></label></div>
-    <details class="card compose" id="compose"><summary>${avF(FR.you, true)}<span>Share a place with your circle</span></summary><form data-form="post">
+    ${S.user && S.user.real ? `    <details class="card compose" id="compose"><summary>${avF(FR.you, true)}<span>Share a place with your circle</span></summary><form data-form="post">
       <div class="grid2"><div class="field"><label for="po-p">Place</label><input type="text" id="po-p" name="place" placeholder="A café, viewpoint, bakery..." autocomplete="off"></div>
       <div class="field"><label for="po-c">City</label><select id="po-c" name="city">${cities.map(c => `<option value="${c.id}"${c.id === 'paris' ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
       <div class="grid2"><div class="field"><label for="po-r">Rating</label><select id="po-r" name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${n} out of 5</option>`).join('')}</select></div>
       <div class="field"><label for="po-n">Tip for friends</label><input type="text" id="po-n" name="note" placeholder="One line. When to go, what to order." autocomplete="off"></div></div>
       <div class="field"><label for="po-ph">Photo (optional)</label><input type="file" id="po-ph" name="photo" accept="image/*"></div>
-      <p class="err" id="po-err" role="alert"></p><button class="btn" type="submit">${S.user && S.user.real ? 'Post to your friends' : 'Post (demo)'}</button>${S.user && S.user.real ? '<p class="hint" style="margin-top:8px">Only you and your accepted friends can see this post.</p>' : '<p class="hint" style="margin-top:8px">Demo: this stays on your screen. Sign up to share with real friends.</p>'}</form></details>
+      <p class="err" id="po-err" role="alert"></p><button class="btn" type="submit">${S.user && S.user.real ? 'Post to your friends' : 'Post (demo)'}</button>${S.user && S.user.real ? '<p class="hint" style="margin-top:8px">Only you and your accepted friends can see this post.</p>' : '<p class="hint" style="margin-top:8px">Demo: this stays on your screen. Sign up to share with real friends.</p>'}</form></details>` : `<div class="card" style="margin-top:14px"><b>Share places with your friends</b><p class="hint" style="margin:6px 0 12px">Sign up to post and to see what your friends share.</p><button class="btn small" data-act="signup">Sign up</button></div>`}
     <div id="feedposts">${feedPostsHTML()}</div></section>
     <aside class="feedside" id="feedside">${feedSideHTML()}</aside></div>`;
 }
@@ -2126,7 +2095,7 @@ const AGENT_DB = {
     { name: 'Gare du Nord Suites (sample)', area: 'Grands Boulevards', price: 79, sleeps: 6 },
   ],
 };
-const ensureTrip = () => { if (!S.trip) { S.trip = buildParis(demoForm, true); S.day = 0; S.me = 'you'; } };
+const ensureTrip = () => { if (!S.trip && DEV) { S.trip = buildParis(demoForm, true); S.day = 0; S.me = 'you'; } return !!S.trip; };
 const fmtTime = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const friendRatings = name => T().friends.flatMap(f => f.places.filter(p => p.name.toLowerCase() === name.toLowerCase() && p.rating >= 4).map(p => ({ by: f.name, rating: p.rating })));
@@ -2271,7 +2240,7 @@ function infoReply(q) {
   const day = dayI !== null ? dayI : S.day;
   return say(`Here ${use.length === 1 ? 'is 1 idea' : `are ${use.length} ideas`} for ${bits}. ${fresh.length ? '' : 'All of these are already on your plan. '}Friends' picks come first.${widened} These are sample places.`, { places: use.map(p => ({ place: { ...p, loved: lovedBy(p.name), onPlan: planDay(p.name) }, day })) });
 }
-function agentReply(q) { ensureTrip(); return infoReply(q) || bookReply(q); }
+function agentReply(q) { if (!ensureTrip()) return { id: uid(), role: 'agent', text: "I need a trip to work with. Tap Plan a trip at the top, and then ask me about it. Everything I know about places is sample data for now." }; return infoReply(q) || bookReply(q); }
 const agentPush = m => { S.agent.msgs.push({ id: uid(), ...m }); };
 function bookingLine(p) { const b = p.booking; return b.kind === 'stay' ? `${b.nights} nights at ${p.place.name.replace('Check in: ', '')} for ${b.size}` : `Table for ${b.size} at ${fmtTime(p.time)} at ${p.place.name}`; }
 function agentNotify(p) {
@@ -2306,7 +2275,7 @@ function agentSideHTML() {
   const trip = t ? `<h3>${esc(t.name)}</h3><p class="hint">${fmtRange(t.start, t.end)}, ${t.members.length} people</p><div class="avs" style="margin:10px 0">${t.members.map(m => av(m)).join('')}</div>
     <label class="vas" style="display:flex;justify-content:space-between">Voting as <select data-change="me" aria-label="Voting as">${t.members.map(m => `<option value="${m.id}" ${m.id === S.me ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
     <button class="btn ghost small" style="margin-top:12px" data-act="agent-votes">See votes on the plan</button>`
-    : `<h3>Paris Spring Break</h3><p class="hint">The agent starts with the demo trip. Send a request and it opens.</p>`;
+    : `<h3>No trip yet</h3><p class="hint">Tap Plan a trip and the agent works with it.</p>`;
   return `<div class="card">${trip}</div>
   <div class="card"><h3>How the agent behaves</h3><ul class="tick"><li>Stays within the budget you give it</li><li>Ranks places your friends rated first</li><li>Asks your group before booking anything</li><li>Adds approved bookings to your itinerary</li></ul></div>`;
 }
@@ -2326,7 +2295,7 @@ function renderAgent() {
   const sd = root.querySelector('#agentside'); if (sd) sd.innerHTML = agentSideHTML();
 }
 function agentSend(q) {
-  if (S.agent.busy) return; ensureTrip();
+  if (S.agent.busy) return;
   S.agent.msgs.push({ id: uid(), role: 'user', text: q }); S.agent.busy = true; renderAgent();
   setTimeout(() => { S.agent.msgs.push(agentReply(q)); S.agent.busy = false; renderAgent(); }, 900);
 }
@@ -2334,33 +2303,12 @@ function agentPage() {
   return `<div class="wrap agentpage"><div class="rowhead"><div><h1 class="feedh">Roam agent</h1><p class="hint" style="margin-top:6px">Ask for a hotel or a table. Your group votes before anything is booked.</p></div></div>${agentHTML()}</div>`;
 }
 
-/* ---------- Friends (demo: sample people, invites go nowhere) ---------- */
-Object.assign(S, { user: null, friendQ: '' });
-function friendRowHTML(id, follow) {
-  const f = FR[id], cs = citiesOf(id).length;
-  return `<div class="frow">${avF(f, true)}<div><b>${esc(f.name)}</b> <span class="hint">${esc(f.handle)}</span><span class="hint" style="display:block">${f.visits.length} places in ${cs} ${cs === 1 ? 'city' : 'cities'}</span></div>${follow ? `<button class="btn small" data-act="friend-follow" data-id="${id}">Follow</button>` : `<span class="status st-approved">Following</span>`}</div>`;
-}
-function friendResultsHTML() {
-  const q = S.friendQ.trim().toLowerCase().replace(/^@/, '');
-  const pool = Object.keys(FR).filter(id => !S.circle.includes(id) && id !== 'you');
-  const hits = pool.filter(id => !q || FR[id].name.toLowerCase().includes(q) || FR[id].handle.toLowerCase().includes(q));
-  if (hits.length) return `${q ? '' : '<p class="hint" style="margin-top:10px">People you may know</p>'}${hits.map(id => friendRowHTML(id, true)).join('')}`;
-  if (q) return `<p class="hint" style="margin-top:12px">No one called "${esc(S.friendQ.trim())}" is on this demo. Invite them below, or copy the link and send it.</p>`;
-  return `<p class="hint" style="margin-top:12px">You're following everyone in the demo. Invite someone new below.</p>`;
-}
+/* ---------- Friends ---------- */
+Object.assign(S, { user: null });
 function friendsPage() {
   if (S.user && S.user.real) return realFriendsPage();
-  return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>${S.user ? '' : '<div class="demo-note" style="margin:10px 0">Sign up to add real friends. <button class="link" data-act="signup">Sign up</button></div>'}
-  <p class="hint" style="margin:6px 0 18px">Follow friends to see their places in your feed and on your map. <b>Demo:</b> these are sample people, and invites aren't sent to anyone yet.</p>
-  <div class="card" style="margin-bottom:16px"><h3>Find friends</h3>
-    <label class="sr" for="fq">Search by name or username</label>
-    <input type="search" id="fq" placeholder="Search by name or @username" value="${esc(S.friendQ)}" autocomplete="off" style="width:100%">
-    <div id="fresults">${friendResultsHTML()}</div></div>
-  <div class="card" style="margin-bottom:16px"><h3>Invite someone</h3>
-    <form data-form="friend-invite"><div class="inline-form"><div><label class="sr" for="finv">Name, email or username</label><input type="text" id="finv" name="who" placeholder="Name, email or @username" autocomplete="off"></div><button class="btn small" type="submit">Invite</button></div><p class="err" id="finv-err" role="alert" style="margin-top:6px"></p></form>
-    ${S.invited.map(n => `<div class="frow"><span class="av big avdash">${esc(n[0].toUpperCase())}</span><div><b>${esc(n)}</b><span class="hint">Invited (demo). Nothing was sent.</span></div><span class="hint">Pending</span></div>`).join('')}
-    <p style="margin-top:12px"><button class="btn ghost small" data-act="copy-link">Copy link to this demo</button></p></div>
-  <div class="card"><h3>Your friends (${S.circle.length})</h3>${S.circle.map(id => friendRowHTML(id, false)).join('')}</div></div>`;
+  return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>
+  <div class="card" style="margin-top:16px"><h3>Sign up to add friends</h3><p class="hint" style="margin:6px 0 14px">Create an account, then find friends by their username. Once they accept, you can see each other's places.</p><button class="btn small" data-act="signup">Sign up</button> <button class="btn ghost small" data-act="login">Log in</button></div></div>`;
 }
 
 /* ---------- Real accounts and friends (Supabase) ---------- */
@@ -2545,20 +2493,6 @@ document.addEventListener('keydown', e => { if (e.target.id === 'csearch' && e.k
 document.addEventListener('click', e => { if (!e.target.closest('.search')) { const u = document.getElementById('sugg'); if (u) u.innerHTML = ''; } });
 document.addEventListener('submit', e => {
   const form = e.target, kind = form.dataset.form, d = Object.fromEntries(new FormData(form));
-  if (kind === 'invite') {
-    const who = (d.who || '').trim(); if (!who) { document.getElementById('inv-err').textContent = 'Enter a name or @handle to invite.'; return; }
-    S.invited.push(who); S.feedExtra.unshift({ t: 'follow', text: `You invited ${who} to Roam.` }); renderSide(); toast(`Invite ready for ${who}. They show up on your map once they join.`);
-  }
-  if (kind === 'friend-invite') {
-    const who = (d.who || '').trim(); if (!who) { document.getElementById('finv-err').textContent = 'Enter a name, email or @username to invite.'; return; }
-    S.invited.push(who); S.feedExtra.unshift({ t: 'follow', text: `You invited ${who} to Roam.` }); render(); toast(`Invite saved for ${who} (demo). Nothing was sent.`);
-  }
-  if (kind === 'ask') {
-    const q = (d.q || '').trim(); if (!q) { document.getElementById('ask-err').textContent = 'Write a question so your circle knows what to answer.'; return; }
-    const city = form.dataset.c, names = [...new Set(circleVisits(city).map(v => v.f.name))];
-    S.feedExtra.unshift({ t: 'ask', city, q, names }); renderSide();
-    toast(names.length ? `Posted. ${names.join(' and ')} will be notified (simulated).` : 'Posted to your circle.');
-  }
 });
 Object.assign(ACT, {
   htab: b => { S.homeTab = b.dataset.t; render(true); if (S.homeTab === 'feed') loadPosts(); },
@@ -2607,7 +2541,7 @@ Object.assign(ACT, {
   'feed-clear': () => { S.feedQ = ''; const q = document.getElementById('feedq'); if (q) q.value = ''; renderFeed(); },
   'wish-remove': b => { const id = b.dataset.c; S.wish.delete(id); renderFeed(); toast(`Removed ${CITY[id].name} from your wishlist.`); },
 });
-document.addEventListener('input', e => { if (e.target.id === 'fq') { S.friendQ = e.target.value; const r = document.getElementById('fresults'); if (r) r.innerHTML = friendResultsHTML(); } if (e.target.id === 'feedq') { S.feedQ = e.target.value; S.feedN = 8; renderFeed(); } });
+document.addEventListener('input', e => { if (e.target.id === 'feedq') { S.feedQ = e.target.value; S.feedN = 8; renderFeed(); } });
 document.addEventListener('change', e => { if (e.target.id === 'feedsort') { S.feedSort = e.target.value; S.feedN = 8; renderFeed(); } });
 Object.assign(ACT, {
   'agent-ask': b => agentSend(b.dataset.q),
@@ -2649,11 +2583,6 @@ Object.assign(ACT, {
     const { error } = await sb.from('reports').insert({ reporter: S.user.id, reported: b.dataset.u, reason: reason.slice(0, 500) }); toast(error ? sbErr(error) : 'Thanks. We will look at it.');
   },
   'find-friends': () => { S.modal = null; S.view = 'home'; S.homeTab = 'friends'; render(true); },
-  'friend-follow': b => {
-    const id = b.dataset.id, f = FR[id]; if (!f || S.circle.includes(id)) return;
-    S.suggest = S.suggest.filter(x => x !== id); S.circle.push(id); S.feedExtra.unshift({ t: 'follow', text: `You followed ${f.name}.` });
-    render(); toast(`Following ${f.name}. Their places now show in your feed and on your map.`);
-  },
   'copy-link': () => { const url = location.origin + location.pathname; const done = () => toast('Link copied. Anyone with it can open the demo.'); (navigator.clipboard ? navigator.clipboard.writeText(url).then(done, () => toast(url)) : toast(url)); },
   'agent-suggest': b => {
     ensureTrip(); const m = S.agent.msgs.find(x => x.id === b.dataset.m); if (!m) return;

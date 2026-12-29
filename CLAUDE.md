@@ -30,7 +30,8 @@ Check it: `python3 tools/smoke_test.py` (needs `pip install playwright` and `pla
 | Area | Today |
 |---|---|
 | Voting, proposals, itinerary editing, budget bar | Real logic, in memory only |
-| Feed, friends, ratings, follows, invites | Sample data. Invites and "ask your circle" notify nobody |
+| Accounts, friends, posts, photos | Real, in Supabase (project `roam`, US East). Email and password sign-up, friend requests by exact username, posts with photos visible only to accepted friends. Real friends' places do not show on the map yet |
+| Sample people, sample feed, demo trip | Removed for visitors. `?dev=1` on the URL opens a built-in sample trip, for testing only |
 | Map, pins, routes | Real map (Leaflet + tiles). Place coordinates are hand-collected for 28 places |
 | Photos | Fetched from Wikipedia at runtime, colored card fallback. User uploads work in the browser only |
 | AI itinerary | Calls the Anthropic API straight from the browser. **Only works inside Claude artifacts.** Falls back to a starter Paris plan. Must move to a server |
