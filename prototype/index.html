@@ -1195,7 +1195,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let _n = 0; const uid = () => 'x' + (++_n) + Math.random().toString(36).slice(2, 6);
 
 /* ---------- dates ---------- */
-const APP_VERSION = '6 (Dec 29)';
+const APP_VERSION = '7 (Dec 29)';
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -1986,7 +1986,8 @@ function allPosts() {
   [...S.circle, 'you'].forEach(id => FR[id].visits.forEach((v, i) => out.push({ f: FR[id], city: v[0], place: v[1], rating: v[2], note: v[3], wiki: v[4] || (typeof WIKI_PLACE !== 'undefined' ? WIKI_PLACE[v[1]] : undefined), photo: v[5], o: id === 'you' ? -100 + i : (id.charCodeAt(0) * 7 + i * 13) % 31 })));
   out.sort((a, b) => a.o - b.o);
   let n = 0;
-  return out.map(x => { let ago = 'Just now'; if (x.f.id !== 'you') { ago = n < 3 ? ['1h ago', '4h ago', 'Yesterday'][n] : `${n - 1} days ago`; n++; } return { ...x, ago, key: `${x.f.id}|${x.city}|${x.place}` }; });
+  const real = (S.user && S.user.real ? S.real.posts || [] : []).filter(x => CITY[x.city]).map((x, i) => ({ f: { id: 'u-' + x.author, name: x.name, color: '#C9A7C7', real: true }, city: x.city, place: x.place, rating: x.rating, note: x.note, photo: x.photoUrl, ago: agoText(x.created_at), key: 'real|' + x.id, real: true, id: x.id, author: x.author, path: x.photo_path, mine: x.author === S.user.id, o: -1000 + i }));
+  return [...real, ...out.map(x => { let ago = 'Just now'; if (x.f.id !== 'you') { ago = n < 3 ? ['1h ago', '4h ago', 'Yesterday'][n] : `${n - 1} days ago`; n++; } return { ...x, ago, key: `${x.f.id}|${x.city}|${x.place}` }; })];
 }
 function postHTML(p) {
   const c = CITY[p.city], saved = S.tips.has(p.key), want = S.wish.has(p.city), nm = c.name.toUpperCase();
@@ -2000,17 +2001,18 @@ function postHTML(p) {
       <button class="btn ghost small" data-act="save-tip" data-k="${esc(p.key)}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save tip'}</button>
       <button class="btn ghost small" data-act="wish" data-c="${p.city}" aria-pressed="${want}" title="${want ? 'Remove' : 'Add'} ${esc(c.name)} ${want ? 'from' : 'to'} your wishlist">${want ? 'On your wishlist' : 'Want to go'}</button>
       <button class="btn ghost small" data-act="feed-map" data-c="${p.city}" data-k="${esc(p.key)}">See on map</button>
-      <button class="btn small" data-act="plan-post" data-c="${p.city}" data-f="${p.f.id}" data-p="${esc(p.place)}">Plan a trip</button>
+      <button class="btn small" data-act="plan-post" data-c="${p.city}" data-f="${p.f.id}" data-fn="${esc(p.f.name)}" data-p="${esc(p.place)}">Plan a trip</button>
+      ${p.real ? (p.mine ? `<button class="btn ghost small" data-act="post-delete" data-id="${p.id}" data-path="${esc(p.path || '')}">Delete</button>` : `<button class="btn ghost small" data-act="post-report" data-id="${p.id}" data-u="${p.author}">Report</button>`) : ''}
     </div></article>`;
 }
 function feedPostsHTML() {
   const F = S.feedFilter, q = S.feedQ.trim().toLowerCase();
   const match = p => !q || [CITY[p.city].name, CITY[p.city].country, p.place, p.f.name].some(x => x.toLowerCase().includes(q));
-  let all = allPosts().filter(p => (F === 'all' ? true : F === 'saved' ? S.tips.has(p.key) : F === 'wish' ? S.wish.has(p.city) : p.f.id === F) && match(p));
+  let all = allPosts().filter(p => (F === 'all' ? true : F === 'saved' ? S.tips.has(p.key) : F === 'wish' ? S.wish.has(p.city) : F === 'real' ? !!p.real : p.f.id === F) && match(p));
   if (S.feedSort === 'city') all = [...all].sort((a, b) => CITY[a.city].name.localeCompare(CITY[b.city].name));
   if (S.feedSort === 'rating') all = [...all].sort((a, b) => b.rating - a.rating);
   const shown = all.slice(0, S.feedN);
-  const chips = [['all', 'Everyone', null], ...S.circle.map(id => [id, FR[id].name, FR[id].color]), ['saved', 'Saved tips', '#EDB95C'], ['wish', 'Wishlist', '#C9A7C7']];
+  const chips = [['all', 'Everyone', null], ...(S.user && S.user.real ? [['real', 'My Roam friends', '#C9A7C7']] : []), ...S.circle.map(id => [id, FR[id].name, FR[id].color]), ['saved', 'Saved tips', '#EDB95C'], ['wish', 'Wishlist', '#C9A7C7']];
   const empty = q ? `<div class="empty"><b>No posts for “${esc(S.feedQ.trim())}”</b>Try another city, place or friend.<div style="margin-top:12px"><button class="btn ghost small" data-act="feed-clear">Clear search</button></div></div>`
     : `<div class="empty"><b>${F === 'saved' ? 'No saved tips yet' : F === 'wish' ? 'No wishlist posts yet' : 'Nothing here yet'}</b>${F === 'saved' ? 'Tap Save tip on a post and it shows up here.' : F === 'wish' ? 'Tap Want to go on a post to add its city to your wishlist.' : 'Posts from this friend will show up here.'}</div>`;
   return `<div class="fchips" role="group" aria-label="Filter posts">${chips.map(([id, l, c]) => `<button class="fchip" data-act="feed-filter" data-f="${id}" aria-pressed="${F === id}"><i style="--c:${c || 'var(--soft)'}"></i>${esc(l)}</button>`).join('')}</div>
@@ -2038,7 +2040,7 @@ function renderFeed() {
 function feedPage() {
   const cities = [...CITIES].sort((a, b) => a.name.localeCompare(b.name));
   return `<div class="feedwrap"><section>
-    <h1 class="feedh">Recently from your friends</h1><p class="hint" style="margin-top:6px">Sample posts from your circle. Search a city to see everything friends have shared there.</p>
+    <h1 class="feedh">Recently from your friends</h1><p class="hint" style="margin-top:6px">${S.user && S.user.real ? 'Posts from your real Roam friends show first. The rest are samples.' : 'Sample posts from your circle. Sign up to post to real friends.'} Search a city to see everything shared there.</p>
     <div class="feedtools"><div class="fsearch"><label class="sr" for="feedq">Search posts by city, place or friend</label><input type="search" id="feedq" list="citylist" placeholder="Search by city, place or friend" autocomplete="off" value="${esc(S.feedQ)}"><datalist id="citylist">${cities.map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist></div>
     <label class="sortsel"><span class="sr">Sort posts</span><select id="feedsort" aria-label="Sort posts"><option value="new"${S.feedSort === 'new' ? ' selected' : ''}>Newest first</option><option value="city"${S.feedSort === 'city' ? ' selected' : ''}>City A to Z</option><option value="rating"${S.feedSort === 'rating' ? ' selected' : ''}>Top rated</option></select></label></div>
     <details class="card compose" id="compose"><summary>${avF(FR.you, true)}<span>Share a place with your circle</span></summary><form data-form="post">
@@ -2047,7 +2049,7 @@ function feedPage() {
       <div class="grid2"><div class="field"><label for="po-r">Rating</label><select id="po-r" name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${n} out of 5</option>`).join('')}</select></div>
       <div class="field"><label for="po-n">Tip for friends</label><input type="text" id="po-n" name="note" placeholder="One line. When to go, what to order." autocomplete="off"></div></div>
       <div class="field"><label for="po-ph">Photo (optional)</label><input type="file" id="po-ph" name="photo" accept="image/*"></div>
-      <p class="err" id="po-err" role="alert"></p><button class="btn" type="submit">Post to your circle</button></form></details>
+      <p class="err" id="po-err" role="alert"></p><button class="btn" type="submit">${S.user && S.user.real ? 'Post to your friends' : 'Post (demo)'}</button>${S.user && S.user.real ? '<p class="hint" style="margin-top:8px">Only you and your accepted friends can see this post.</p>' : '<p class="hint" style="margin-top:8px">Demo: this stays on your screen. Sign up to share with real friends.</p>'}</form></details>
     <div id="feedposts">${feedPostsHTML()}</div></section>
     <aside class="feedside" id="feedside">${feedSideHTML()}</aside></div>`;
 }
@@ -2365,7 +2367,7 @@ function friendsPage() {
 const SB_URL = 'https://pawwxhdgurquxwtycpsr.supabase.co', SB_KEY = 'sb_publishable_-Wkcq7aC180gUgsddEjqNA_Wc3ZwqFP'; /* publishable key: safe in the browser, protected by database rules */
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 const fromEmailLink = /access_token|[?&]code=|type=signup/.test(location.hash + location.search);
-S.real = { friends: null, found: undefined, err: '' };
+S.real = { friends: null, posts: null, found: undefined, err: '' };
 const sbErr = e => !e ? '' : /fetch|network|failed/i.test(e.message || '') ? "Can't reach Roam's server. Check your connection and try again." : (e.message || 'Something went wrong.');
 async function loadProfile(user) {
   const { data } = await sb.from('profiles').select('name,handle,school').eq('id', user.id).maybeSingle();
@@ -2378,12 +2380,23 @@ async function loadFriends() {
   S.real.friends = error ? [] : data; S.real.err = error ? sbErr(error) : '';
   if (S.view === 'home' && S.homeTab === 'friends') render();
 }
+const agoText = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4)); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : m < 2880 ? 'Yesterday' : `${Math.round(m / 1440)} days ago`; };
+async function loadPosts() {
+  if (!sb || !S.user || !S.user.real) return;
+  const { data, error } = await sb.from('posts').select('id,author,city,place,rating,note,photo_path,created_at,profiles(name)').order('created_at', { ascending: false }).limit(50);
+  if (error) { S.real.posts = S.real.posts || []; return; }
+  const rows = data.map(x => ({ ...x, name: x.author === S.user.id ? 'You' : (x.profiles && x.profiles.name) || 'A friend' }));
+  const paths = rows.map(x => x.photo_path).filter(Boolean);
+  if (paths.length) { const { data: urls } = await sb.storage.from('post-photos').createSignedUrls(paths, 3600); const m = Object.fromEntries((urls || []).map(u => [u.path, u.signedUrl])); rows.forEach(x => { if (x.photo_path) x.photoUrl = m[x.photo_path]; }); }
+  S.real.posts = rows;
+  if (S.view === 'home' && S.homeTab === 'feed' && document.getElementById('feedposts')) renderFeed();
+}
 if (sb) sb.auth.onAuthStateChange((ev, session) => {
   setTimeout(async () => {
     const before = S.user && S.user.id;
     if (ev === 'PASSWORD_RECOVERY') { S.modal = { type: 'newpass' }; }
-    if (session && session.user) { await loadProfile(session.user); await loadFriends(); }
-    else { S.user = null; S.real.friends = null; }
+    if (session && session.user) { await loadProfile(session.user); await loadFriends(); loadPosts(); }
+    else { S.user = null; S.real.friends = null; S.real.posts = null; }
     if ((S.user && S.user.id) !== before || ev === 'PASSWORD_RECOVERY') {
       if (S.user && ev === 'SIGNED_IN' && fromEmailLink && !S.modal) { S.modal = { type: 'account', fresh: true }; history.replaceState(null, '', location.pathname); }
       else if (S.user && S.modal && (S.modal.type === 'login' || S.modal.type === 'signup')) { S.modal = null; toast('Signed in.'); }
@@ -2548,13 +2561,13 @@ document.addEventListener('submit', e => {
   }
 });
 Object.assign(ACT, {
-  htab: b => { S.homeTab = b.dataset.t; render(true); },
+  htab: b => { S.homeTab = b.dataset.t; render(true); if (S.homeTab === 'feed') loadPosts(); },
   'feed-filter': b => { S.feedFilter = b.dataset.f; S.feedN = 8; renderFeed(); },
   'feed-more': () => { S.feedN += 8; renderFeed(); },
   'feed-map': b => { S.pendingCity = b.dataset.c; S.pendingPlace = b.dataset.k || null; S.homeTab = 'map'; render(true); },
   'plan-post': b => {
     const c = CITY[b.dataset.c], fid = b.dataset.f; S.tips.add(`${fid}|${c.id}|${b.dataset.p}`);
-    S.prefill = { name: `${c.name} trip`, destination: `${c.name}, ${c.country}`, friends: fid === 'you' ? '' : FR[fid].name, tips: [...S.tips].map(k => k.split('|')).filter(a => a[1] === c.id) };
+    S.prefill = { name: `${c.name} trip`, destination: `${c.name}, ${c.country}`, friends: fid === 'you' ? '' : ((FR[fid] && FR[fid].name) || b.dataset.fn || ''), tips: [...S.tips].map(k => k.split('|')).filter(a => a[1] === c.id) };
     S.view = 'new'; render(true);
   },
   home: () => { S.homeTab = 'feed'; S.view = 'home'; render(true); },
@@ -2568,6 +2581,22 @@ document.addEventListener('submit', async e => {
   if (file) {
     if (!/^image\//.test(file.type)) { err.textContent = 'That file is not a photo. Choose a JPG or PNG.'; return; }
     try { photo = await shrinkImage(file); } catch (x) { err.textContent = 'We could not read that photo. Try a different one.'; return; }
+  }
+  if (S.user && S.user.real && sb) {
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true; err.textContent = '';
+    try {
+      let path = null;
+      if (photo) {
+        const blob = await (await fetch(photo)).blob(); path = `${S.user.id}/${crypto.randomUUID()}.jpg`;
+        const up = await sb.storage.from('post-photos').upload(path, blob, { contentType: 'image/jpeg' });
+        if (up.error) { err.textContent = sbErr(up.error); return; }
+      }
+      const { error } = await sb.from('posts').insert({ author: S.user.id, city: d.city, place: place.slice(0, 120), rating: +d.rating, note: (d.note || '').trim().slice(0, 280) || null, photo_path: path });
+      if (error) { if (path) sb.storage.from('post-photos').remove([path]); err.textContent = /row-level security|policy/i.test(error.message) ? 'You can post up to 30 times a day.' : sbErr(error); return; }
+      S.feedFilter = 'all'; S.feedQ = ''; const q = document.getElementById('feedq'); if (q) q.value = '';
+      form.reset(); document.getElementById('compose').open = false; await loadPosts(); toast(`Posted ${place} to your friends.`);
+    } catch (x) { err.textContent = sbErr(x); } finally { btn.disabled = false; }
+    return;
   }
   FR.you.visits.unshift([d.city, place, +d.rating, (d.note || '').trim(), null, photo]); S.feedFilter = 'all'; S.feedQ = '';
   const q = document.getElementById('feedq'); if (q) q.value = '';
@@ -2593,6 +2622,16 @@ Object.assign(ACT, {
     if (error) err.textContent = sbErr(error); else { err.style.color = 'var(--ink)'; err.textContent = 'If that email has an account, a reset link is on its way.'; }
   },
   signout: async () => { if (sb) await sb.auth.signOut(); S.user = null; S.real.friends = null; S.modal = null; render(); toast('Signed out.'); },
+  'post-delete': async b => {
+    if (!confirm('Delete this post?')) return;
+    const { error } = await sb.from('posts').delete().eq('id', b.dataset.id); if (error) return toast(sbErr(error));
+    if (b.dataset.path) sb.storage.from('post-photos').remove([b.dataset.path]);
+    toast('Post deleted.'); loadPosts();
+  },
+  'post-report': async b => {
+    const reason = (prompt('What is wrong with this post? Your report goes to the Roam team.') || '').trim(); if (!reason) return;
+    const { error } = await sb.from('reports').insert({ reporter: S.user.id, reported: b.dataset.u, reason: ('Post ' + b.dataset.id + ': ' + reason).slice(0, 500) }); toast(error ? sbErr(error) : 'Thanks. We will look at it.');
+  },
   'rf-send': async b => {
     const { error } = await sb.from('friendships').insert({ requester: S.user.id, addressee: b.dataset.id });
     if (error) { toast(error.code === '23505' ? 'You already have a request or friendship with them.' : sbErr(error)); return; }
