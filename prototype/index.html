@@ -1195,7 +1195,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let _n = 0; const uid = () => 'x' + (++_n) + Math.random().toString(36).slice(2, 6);
 
 /* ---------- dates ---------- */
-const APP_VERSION = '8 (Dec 29)';
+const APP_VERSION = '9 (Dec 30)';
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -1874,10 +1874,16 @@ function renderChips() {
 }
 function sideTabs() { return `<div class="stabs" role="group" aria-label="Sidebar view"><button class="stab" data-act="mtab" data-t="circle" aria-pressed="${M.tab === 'circle'}">Circle</button><button class="stab" data-act="mtab" data-t="feed" aria-pressed="${M.tab === 'feed'}">Activity</button></div>`; }
 function circlePanel() {
+  const rows = S.circle.map(id => { const f = FR[id], cs = citiesOf(id).length; return `<div class="frow">${avF(f, true)}<div><b>${esc(f.name)}</b><span class="hint">${f.visits.length} ${f.visits.length === 1 ? 'place' : 'places'}${cs ? ` in ${cs} ${cs > 1 ? 'cities' : 'city'}` : ''}</span></div><button class="btn ghost small" data-act="filter" data-f="${id}" aria-pressed="${M.filter === id}">${M.filter === id ? 'Showing' : 'Show'}</button></div>`; }).join('');
+  const mine = FR.you.visits.length;
   return `${sideTabs()}<h2 class="sh">Your travel circle</h2>
   ${DEV ? `<div class="tripbox"><div><b>Paris Spring Break</b><span>Developer sample trip</span></div><button class="btn small" data-act="open-trip">Open</button></div>` : ''}
-  <div class="empty"><b>No friends' places yet</b>Add friends and their places will show up here. Sharing places on the map is coming next.</div>
-  <button class="btn small" data-act="find-friends" style="margin-top:12px">Add friends</button>`;
+  ${S.user && S.user.real ? `<p class="hint">Cities where you or your friends posted a place get a pin. Tap a pin to see the places.</p>
+    ${mine ? `<div class="frow"><span class="av big" style="background:#E58A6C;color:#2A1C17">Y</span><div><b>You</b><span class="hint">${mine} ${mine === 1 ? 'place' : 'places'}</span></div><span></span></div>` : ''}
+    ${rows}
+    ${!mine && !S.circle.length ? `<div class="empty"><b>No places yet</b>Post a place from the Feed and it shows up here.</div>` : ''}
+    <button class="btn small" data-act="find-friends" style="margin-top:12px">Add friends</button>`
+  : `<div class="empty"><b>No friends' places yet</b>Sign up, add friends, and the places you each post show up here.</div><button class="btn small" data-act="signup" style="margin-top:12px">Sign up</button>`}`;
 }
 function feedItems() {
   const out = [];
@@ -1956,7 +1962,7 @@ FR.you = { id: 'you', name: 'You', handle: '@you', color: '#E0866B', visits: [] 
 Object.assign(S, { homeTab: 'feed', feedFilter: 'all', feedN: 8, pendingCity: null, pendingPlace: null });
 function allPosts() {
   const out = [];
-  [...S.circle, 'you'].forEach(id => FR[id].visits.forEach((v, i) => out.push({ f: FR[id], city: v[0], place: v[1], rating: v[2], note: v[3], wiki: v[4] || (typeof WIKI_PLACE !== 'undefined' ? WIKI_PLACE[v[1]] : undefined), photo: v[5], o: id === 'you' ? -100 + i : (id.charCodeAt(0) * 7 + i * 13) % 31 })));
+  (S.user && S.user.real ? [] : [...S.circle, 'you']).forEach(id => FR[id].visits.forEach((v, i) => out.push({ f: FR[id], city: v[0], place: v[1], rating: v[2], note: v[3], wiki: v[4] || (typeof WIKI_PLACE !== 'undefined' ? WIKI_PLACE[v[1]] : undefined), photo: v[5], o: id === 'you' ? -100 + i : (id.charCodeAt(0) * 7 + i * 13) % 31 })));
   out.sort((a, b) => a.o - b.o);
   let n = 0;
   const real = (S.user && S.user.real ? S.real.posts || [] : []).filter(x => CITY[x.city]).map((x, i) => ({ f: { id: 'u-' + x.author, name: x.name, color: '#C9A7C7', real: true }, city: x.city, place: x.place, rating: x.rating, note: x.note, photo: x.photoUrl, ago: agoText(x.created_at), key: 'real|' + x.id, real: true, id: x.id, author: x.author, path: x.photo_path, mine: x.author === S.user.id, o: -1000 + i }));
@@ -2325,9 +2331,26 @@ async function loadProfile(user) {
 async function loadFriends() {
   if (!sb || !S.user || !S.user.real) return;
   const { data, error } = await sb.rpc('my_friendships');
-  S.real.friends = error ? [] : data; S.real.err = error ? sbErr(error) : '';
+  S.real.friends = error ? [] : data; S.real.err = error ? sbErr(error) : ''; syncRealPeople(); refreshMap();
   if (S.view === 'home' && S.homeTab === 'friends') render();
 }
+const PALETTE = ['#E9958C', '#A9C7A0', '#EDB95C', '#C9A7C7', '#8FB5B0', '#F4B28A', '#9DB4E0'];
+const colorFor = id => PALETTE[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+function syncRealPeople() {
+  Object.keys(FR).forEach(k => { if (k.startsWith('u-')) delete FR[k]; });
+  S.circle = []; FR.you.visits = [];
+  if (!(S.user && S.user.real)) return;
+  (S.real.friends || []).filter(f => f.status === 'accepted').forEach(f => { const id = 'u-' + f.other_id; FR[id] = { id, name: f.name, handle: '@' + f.handle, color: colorFor(f.other_id), visits: [] }; S.circle.push(id); });
+  (S.real.posts || []).forEach(x => {
+    if (!CITY[x.city]) return;
+    const v = [x.city, x.place, x.rating, x.note || '', null, x.photoUrl || null];
+    if (x.author === S.user.id) FR.you.visits.push(v);
+    else { const id = 'u-' + x.author; if (!FR[id]) { FR[id] = { id, name: x.name, handle: '', color: colorFor(x.author), visits: [] }; S.circle.push(id); } FR[id].visits.push(v); }
+  });
+  if (M.filter !== 'all' && M.filter !== 'wish' && !FR[M.filter]) M.filter = 'all';
+}
+if (DEV) window.__roam = { S, FR, get sync() { return syncRealPeople; }, get refresh() { return refreshMap; }, render: () => render() };
+function refreshMap() { if (typeof LM !== 'undefined' && LM && document.getElementById('lmap')) { updatePins(); updatePlaceMarkers(); drawArcs(); renderChips(); renderSide(); } }
 const agoText = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4)); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : m < 2880 ? 'Yesterday' : `${Math.round(m / 1440)} days ago`; };
 async function loadPosts() {
   if (!sb || !S.user || !S.user.real) return;
@@ -2336,7 +2359,7 @@ async function loadPosts() {
   const rows = data.map(x => ({ ...x, name: x.author === S.user.id ? 'You' : (x.profiles && x.profiles.name) || 'A friend' }));
   const paths = rows.map(x => x.photo_path).filter(Boolean);
   if (paths.length) { const { data: urls } = await sb.storage.from('post-photos').createSignedUrls(paths, 3600); const m = Object.fromEntries((urls || []).map(u => [u.path, u.signedUrl])); rows.forEach(x => { if (x.photo_path) x.photoUrl = m[x.photo_path]; }); }
-  S.real.posts = rows;
+  S.real.posts = rows; syncRealPeople(); refreshMap();
   if (S.view === 'home' && S.homeTab === 'feed' && document.getElementById('feedposts')) renderFeed();
 }
 if (sb) sb.auth.onAuthStateChange((ev, session) => {
@@ -2344,7 +2367,7 @@ if (sb) sb.auth.onAuthStateChange((ev, session) => {
     const before = S.user && S.user.id;
     if (ev === 'PASSWORD_RECOVERY') { S.modal = { type: 'newpass' }; }
     if (session && session.user) { await loadProfile(session.user); await loadFriends(); loadPosts(); }
-    else { S.user = null; S.real.friends = null; S.real.posts = null; }
+    else { S.user = null; S.real.friends = null; S.real.posts = null; syncRealPeople(); }
     if ((S.user && S.user.id) !== before || ev === 'PASSWORD_RECOVERY') {
       if (S.user && ev === 'SIGNED_IN' && fromEmailLink && !S.modal) { S.modal = { type: 'account', fresh: true }; history.replaceState(null, '', location.pathname); }
       else if (S.user && S.modal && (S.modal.type === 'login' || S.modal.type === 'signup')) { S.modal = null; toast('Signed in.'); }
