@@ -1101,6 +1101,7 @@ a.btn{text-decoration:none}
 .abub.typing{color:var(--muted)}
 .hide-sm{}
 @media (max-width:560px){.hide-sm{display:none!important}.htabbar .tabs{display:flex;width:100%}.htabbar .tab{padding:9px 0;flex:1 1 0;font-size:14px;text-align:center}}
+.igembed{width:100%;min-height:440px;border:1px solid var(--line);border-radius:14px;margin-top:10px;background:var(--surface)}
 .alist{margin:8px 0 0 18px;padding:0;font-size:15px;display:grid;gap:4px}
 .aopts{display:grid;gap:10px;margin-top:10px}
 .aopt{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
@@ -1195,7 +1196,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let _n = 0; const uid = () => 'x' + (++_n) + Math.random().toString(36).slice(2, 6);
 
 /* ---------- dates ---------- */
-const APP_VERSION = '9 (Dec 30)';
+const APP_VERSION = '10 (Jan 2)';
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -1572,17 +1573,25 @@ function saved() {
   const t = T();
   return `<div class="rowhead"><h2>Saved places</h2></div>
   <form class="card" data-form="link" style="margin-bottom:26px"><div class="grid2">
-    <div class="field"><label for="urlin">Paste a link</label><input type="text" id="urlin" name="url" placeholder="https://www.tiktok.com/@someone/video/..." autocomplete="off"><span class="hint">Detected source: <span id="srcchip" class="src s-link">None yet</span></span></div>
-    <div class="field"><label for="pn">What is it?</label><input type="text" id="pn" name="pname" placeholder="Rooftop bar in the Marais"><span class="hint">This prototype can't read the page behind a link, so name it for your group.</span></div></div>
+    <div class="field"><label for="urlin">Paste a link</label><div class="inline-form"><input type="text" id="urlin" name="url" placeholder="Paste an Instagram reel, TikTok or Maps link" value="${esc(S.shared || '')}" autocomplete="off" inputmode="url"><button type="button" class="btn ghost small" data-act="paste-clip">Paste</button></div><span class="hint">Detected source: <span id="srcchip" class="src s-link">None yet</span></span></div>
+    <div class="field"><label for="pn">What is it?</label><input type="text" id="pn" name="pname" placeholder="Rooftop bar in the Marais"><span class="hint">Roam can't read the place out of a link yet, so type what it is. The link stays attached, with a preview.</span></div></div>
     <div class="grid2"><div class="field"><label for="pa">Neighborhood</label><input type="text" id="pa" name="area" placeholder="Le Marais (optional)"></div>
     <div class="field"><label for="pt">Type</label><select id="pt" name="type">${Object.entries(TYPE).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
     <p class="err" id="link-err" role="alert"></p><button class="btn" type="submit">Save to trip</button></form>
   ${t.saved.length ? `<div class="grid3">${t.saved.map(p => savedCard(p)).join('')}</div>` : `<div class="empty"><b>Nothing saved yet</b>Paste a link above to start your list.</div>`}`;
 }
+function savedLinkHTML(p) {
+  const url = (p.src && p.src.url) || p.url; if (!url) return '';
+  const ig = igMatch(url), open = S.embed && S.embed.has(p.sid);
+  const label = ig ? (ig.kind === 'reel' ? 'Open reel' : 'Open post') : 'Open link';
+  return `<div class="meta" style="margin:0"><a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>${ig ? `<button class="btn ghost small" data-act="saved-preview" data-id="${p.sid}" aria-pressed="${!!open}">${open ? 'Hide preview' : 'Preview'}</button>` : ''}</div>
+  ${ig && open ? `<iframe class="igembed" title="Instagram preview of ${esc(p.name)}" src="https://www.instagram.com/${ig.kind === 'reel' ? 'reel' : 'p'}/${ig.id}/embed/" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups" allowfullscreen></iframe>` : ''}`;
+}
 function savedCard(p) {
   const t = T(), on = onPlan(p.name), pend = t.proposals.some(x => x.status === 'open' && x.type !== 'remove' && x.place?.name === p.name);
   return `<div class="pcard"><div class="meta" style="margin:0">${typeChip(p.type)}${srcBadge(p.src)}</div><h4>${esc(p.name)}</h4>${p.why ? `<p class="why">${esc(p.why)}</p>` : ''}
   <div class="meta" style="margin:0">${p.area ? `<span class="chip">${esc(p.area)}</span>` : ''}<span class="chip">${money(p.cost)}</span></div>
+  ${savedLinkHTML(p)}
   <div class="acts">${on ? `<span class="status st-approved">On the plan</span>` : pend ? `<span class="status st-outdated">Up for a vote</span>` :
     `<select id="ds-${p.sid}" aria-label="Day for ${esc(p.name)}">${t.days.map((d, i) => `<option value="${i}" ${i === S.day ? 'selected' : ''}>Day ${i + 1}</option>`).join('')}</select><button class="btn small" data-act="prop-saved" data-id="${p.sid}">Propose</button>`}
   <button class="link" data-act="rm-saved" data-id="${p.sid}">Remove</button></div></div>`;
@@ -2310,7 +2319,7 @@ function agentPage() {
 }
 
 /* ---------- Friends ---------- */
-Object.assign(S, { user: null });
+Object.assign(S, { user: null, shared: '', embed: new Set() });
 function friendsPage() {
   if (S.user && S.user.real) return realFriendsPage();
   return `<div class="wrap friendspage"><h1 class="feedh">Friends</h1>
@@ -2431,6 +2440,9 @@ function realFriendsPage() {
   <div class="card"><h3>Your friends (${acc.length})</h3>${L === null ? '<p class="hint">Loading...</p>' : acc.length ? acc.map(f => rfRow(f, `<button class="btn ghost small" data-act="rf-report" data-u="${f.other_id}">Report</button><button class="btn ghost small" data-act="rf-block" data-id="${f.friendship_id}" data-u="${f.other_id}">Block</button><button class="btn ghost small" data-act="rf-remove" data-id="${f.friendship_id}" data-c="Remove ${esc(f.name)} as a friend?">Remove</button>`)).join('') : '<p class="hint">No friends yet. Send a request above.</p>'}</div></div>`;
 }
 /* ---------- events ---------- */
+const igMatch = u => { const m = String(u).match(/instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]{5,})/i); return m ? { kind: m[1].toLowerCase().startsWith('reel') ? 'reel' : 'post', id: m[2] } : null; };
+const cleanLink = u => { const ig = igMatch(u); if (ig) return `https://www.instagram.com/${ig.kind === 'reel' ? 'reel' : 'p'}/${ig.id}/`; try { const x = new URL(u); x.hash = ''; ['utm_source', 'utm_medium', 'utm_campaign', 'igsh', 'igshid', 'si'].forEach(k => x.searchParams.delete(k)); return x.toString(); } catch { return u; } };
+const firstLink = t => { const m = String(t || '').match(/https?:\/\/[^\s<>"']+/i); return m ? m[0].replace(/[),.;]+$/, '') : ''; };
 function detect(u) {
   const s = u.toLowerCase();
   if (s.includes('tiktok')) return 'tiktok'; if (s.includes('instagram')) return 'instagram';
@@ -2456,6 +2468,12 @@ const ACT = {
   'prop-custom': () => { const n = document.getElementById('a-n').value.trim(); if (!n) { document.getElementById('add-err').textContent = 'Enter a name so the group knows what to vote on.'; return; } propose({ type: 'add', day: S.day, time: document.getElementById('a-t').value || '15:00', place: { id: uid(), name: n, area: '', type: 'sight', cost: Math.max(0, +document.getElementById('a-c').value || 0), indoor: false, why: '', src: { kind: 'friend', by: member(S.me).name } } }); },
   'prop-saved': b => { const p = T().saved.find(x => x.sid === b.dataset.id); if (!p) return; const d = +document.getElementById('ds-' + p.sid).value; S.day = d; propose({ type: 'add', day: d, time: TIME_DEFAULT[p.type] || '15:00', place: stripC(p) }); },
   'prop-near': b => { const c = candidates().find(x => x.name === b.dataset.n); if (!c) return; propose({ type: 'add', day: S.day, time: TIME_DEFAULT[c.type] || '15:00', place: stripC(c) }); },
+  'paste-clip': async () => {
+    const el = document.getElementById('urlin'); if (!el) return;
+    try { const t = await navigator.clipboard.readText(); const l = firstLink(t) || t.trim(); if (!l) return toast('Nothing to paste. Copy the reel link in Instagram first.'); el.value = l; el.dispatchEvent(new Event('input', { bubbles: true })); el.focus(); }
+    catch { toast('Your browser blocked the paste. Press and hold in the box and choose Paste.'); }
+  },
+  'saved-preview': b => { S.embed = S.embed || new Set(); S.embed.has(b.dataset.id) ? S.embed.delete(b.dataset.id) : S.embed.add(b.dataset.id); render(); },
   'near-save': b => { const c = candidates().find(x => x.name === b.dataset.n); if (!c) return; T().saved.unshift({ ...stripC(c), sid: uid() }); render(); toast(`Saved ${c.name}.`); },
   'rm-saved': b => { T().saved = T().saved.filter(x => x.sid !== b.dataset.id); render(); },
   'friend-save': b => { const f = T().friends.find(x => x.id === b.dataset.f); const p = f.places.find(x => x.name === b.dataset.n); T().saved.unshift({ id: uid(), sid: uid(), name: p.name, area: p.area || '', type: p.type, cost: p.cost || 0, indoor: !!p.indoor, why: p.note || '', src: { kind: 'friend', by: f.name } }); render(); toast(`Saved ${p.name} from ${f.name}.`); },
@@ -2649,7 +2667,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   if (e.target.id !== 'urlin') return;
   const v = e.target.value.trim(), chip = document.getElementById('srcchip'), k = v ? detect(v) : null;
-  chip.className = 'src s-' + (k || 'link'); chip.textContent = k ? SRC[k] : 'None yet';
+  const ig = v ? igMatch(v) : null; chip.className = 'src s-' + (k || 'link'); chip.textContent = ig ? (ig.kind === 'reel' ? 'Instagram Reel' : 'Instagram post') : k ? SRC[k] : 'None yet';
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
@@ -2664,10 +2682,12 @@ document.addEventListener('submit', e => {
   if (kind === 'link') {
     const err = document.getElementById('link-err'); let u = d.url.trim();
     if (!u) { err.textContent = 'Paste a link from TikTok, Instagram, Google Maps or anywhere else.'; return; }
-    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    u = firstLink(u) || u; if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     try { new URL(u); } catch { err.textContent = 'That doesn\'t look like a link. Check it and try again.'; return; }
+    u = cleanLink(u);
     if (!d.pname.trim()) { err.textContent = 'Add a name so your group knows what this is.'; return; }
-    T().saved.unshift({ id: uid(), sid: uid(), name: d.pname.trim(), area: d.area.trim(), type: d.type, cost: 0, indoor: false, why: '', url: u, src: { kind: detect(u), by: member(S.me).name } });
+    T().saved.unshift({ id: uid(), sid: uid(), name: d.pname.trim(), area: d.area.trim(), type: d.type, cost: 0, indoor: false, why: '', url: u, src: { kind: detect(u), via: (igMatch(u) || {}).kind === 'reel' ? 'Reels' : undefined, by: member(S.me).name, url: u } });
+    S.shared = '';
     render(); toast(`Saved ${d.pname.trim()} to the trip.`);
   }
   if (kind === 'review') {
@@ -2688,6 +2708,14 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 });
+{
+  const q = new URLSearchParams(location.search), link = firstLink(q.get('url') || q.get('text') || q.get('title'));
+  if (link) {
+    S.shared = cleanLink(link); history.replaceState(null, '', location.pathname + (DEV ? '?dev=1' : ''));
+    if (S.trip) { S.view = 'trip'; S.tab = 'saved'; setTimeout(() => toast('Link received. Name it and save it to the trip.'), 400); }
+    else setTimeout(() => toast('Link received. Open a trip, go to Saved, and it will be filled in.'), 400);
+  }
+}
 render(true);
 })();
 </script>
